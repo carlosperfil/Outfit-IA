@@ -112,8 +112,9 @@ st.markdown("""
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
-        width: 100% !important;
-        height: 100% !important;
+        width: auto !important;
+        height: auto !important;
+        flex: 0 0 auto !important;
         margin: 0 !important;
         padding: 0 !important;
         line-height: 1 !important;
@@ -124,9 +125,6 @@ st.markdown("""
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        width: 100% !important;
-        height: 100% !important;
-        line-height: 1 !important;
     }
 
     [data-testid="stFileUploader"] button svg,

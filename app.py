@@ -85,7 +85,7 @@ st.markdown("""
     }
 
     [data-testid="stFileUploader"] button {
-        display: inline-flex !important;
+        display: flex !important;
         align-items: center !important;
         justify-content: center !important;
         width: auto !important;
@@ -93,7 +93,6 @@ st.markdown("""
         margin: 0 !important;
         padding: 0 1rem !important;
         line-height: 1 !important;
-        text-align: center !important;
     }
 
     [data-testid="stFileUploader"] section > span {
@@ -109,14 +108,9 @@ st.markdown("""
     }
 
     [data-testid="stFileUploader"] button p {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        width: 100% !important;
-        height: 100% !important;
         margin: 0 !important;
         padding: 0 !important;
-        line-height: 1 !important;
+        line-height: 1.2 !important;
         text-align: center !important;
     }
 
@@ -124,9 +118,6 @@ st.markdown("""
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        width: 100% !important;
-        height: 100% !important;
-        line-height: 1 !important;
     }
 
     [data-testid="stFileUploader"] button svg,

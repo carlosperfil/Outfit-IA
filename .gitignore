@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+
+# Backups e artefatos temporários
+backup-*/
+*.bak
+bermuda-*.jpg
+
+# Arquivos locais do Streamlit
+.streamlit/secrets.toml

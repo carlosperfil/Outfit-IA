@@ -9,6 +9,8 @@ import textwrap
 from pathlib import Path
 from PIL import Image
 from transformers import CLIPProcessor, CLIPModel
+from recommendation.service import recommend
+from recommendation.types import Recommendation
 
 ROOT_DIR = Path(__file__).resolve().parent
 PROCESSED_DIR = ROOT_DIR / 'data' / 'processed'
@@ -778,6 +780,36 @@ def descarregar_imagem_url(url):
         pass
     return None
 
+
+def renderizar_card_recomendacao(recommendation: Recommendation) -> str:
+    """Monta o HTML de uma recomendação, mantendo a regra fora da camada visual."""
+    item = recommendation.item
+    img_sug = descarregar_imagem_url(item['image'])
+    img_tag = ""
+
+    if img_sug:
+        b64_sug = pil_to_base64(img_sug, max_width=400)
+        img_tag = (
+            f'<img src="{b64_sug}" class="card-img" '
+            f'alt="{item["title"]}" />'
+        )
+
+    preco = item['preco_limpo']
+    preco_texto = f"R$ {preco:.2f}" if pd.notna(preco) else "Preço não informado"
+
+    return textwrap.dedent(
+        f"""\
+        <div class="recommendation-card">
+        <h3>{recommendation.category}</h3>
+        <strong>{item['title']}</strong>
+        <p class="item-meta">{preco_texto}  |  {item['color']}</p>
+        <span class="metric">Afinidade {recommendation.score:.2%}</span>
+        {img_tag}
+        <br/>
+        <a href="{item['item_page_link']}" target="_blank" class="product-link">Ver na Renner</a>
+        </div>"""
+    ).strip()
+
 # --- PAINEL LATERAL (Filtros e Entrada) ---
 st.sidebar.markdown("## Outfit IA")
 st.sidebar.caption("Curadoria visual personalizada")
@@ -825,77 +857,34 @@ if imagem_entrada is not None:
     # ── Painel de recomendações ──
     with col_recom:
         with st.spinner("Calculando similaridade vetorial e compondo o look..."):
-            # Lógica de Recomendação
-            vetor_query = extrair_embedding(imagem_entrada)
-            scores = np.dot(embeddings_catalogo, vetor_query)
-
-            df_temp = df_catalogo.copy()
-            df_temp['score'] = scores
-            df_filtrado = df_temp[df_temp['genero'] == genero_selecionado]
-
-            # Identificar a categoria do produto enviado
-            idx_top = df_filtrado['score'].idxmax()
-            cat_detetada = df_filtrado.loc[idx_top, 'categoria_macro']
-
-            # Definir categorias complementares
-            if cat_detetada == 'Parte de Cima':
-                cats_complementares = ['Parte de Baixo', 'Casacos e Jaquetas']
-            elif cat_detetada == 'Parte de Baixo':
-                cats_complementares = ['Parte de Cima', 'Casacos e Jaquetas']
-            elif cat_detetada == 'Calçados':
-                cats_complementares = ['Parte de Cima', 'Parte de Baixo', 'Casacos e Jaquetas']
-            else:
-                cats_complementares = ['Parte de Cima', 'Parte de Baixo']
-
-            if cat_detetada != 'Calçados':
-                cats_complementares.append('Tênis')
-
-            cards = []
-            for cat_comp in cats_complementares:
-                if cat_comp == 'Tênis':
-                    df_cat = df_filtrado[df_filtrado['subcategoria'] == cat_comp]
-                else:
-                    df_cat = df_filtrado[df_filtrado['categoria_macro'] == cat_comp]
-                if df_cat.empty:
-                    continue
-                melhor_item = df_cat.sort_values(by='score', ascending=False).iloc[0]
-
-                # As imagens do catálogo já são recortes individuais das peças.
-                img_sug = descarregar_imagem_url(melhor_item['image'])
-                img_tag = ""
-                if img_sug:
-                    b64_sug = pil_to_base64(img_sug, max_width=400)
-                    img_tag = f'<img src="{b64_sug}" class="card-img" alt="{melhor_item["title"]}" />'
-
-                preco = melhor_item['preco_limpo']
-                preco_texto = f"R$ {preco:.2f}" if pd.notna(preco) else "Preço não informado"
-                cards.append(
-                    textwrap.dedent(
-                        f"""\
-                        <div class="recommendation-card">
-                        <h3>{cat_comp}</h3>
-                        <strong>{melhor_item['title']}</strong>
-                        <p class="item-meta">{preco_texto}  |  {melhor_item['color']}</p>
-                        <span class="metric">Afinidade {melhor_item['score']:.2%}</span>
-                        {img_tag}
-                        <br/>
-                        <a href="{melhor_item['item_page_link']}" target="_blank" class="product-link">Ver na Renner</a>
-                        </div>"""
-                    ).strip()
-                )
+            resultado = recommend(
+                query_embedding=extrair_embedding(imagem_entrada),
+                catalog=df_catalogo,
+                catalog_embeddings=embeddings_catalogo,
+                gender=genero_selecionado,
+            )
 
             st.markdown(
                 f'<div class="panel">'
                 f'<p class="panel-title">Look recomendado</p>'
                 f'<p class="panel-subtitle">Combinações selecionadas para você</p>'
-                f'<span class="status-badge">Categoria: {cat_detetada}</span>'
+                f'<span class="status-badge">Categoria: {resultado.detected_category}</span>'
                 f'</div>',
                 unsafe_allow_html=True,
             )
-            colunas_cards = st.columns(len(cards))
-            for coluna, card in zip(colunas_cards, cards):
-                with coluna:
-                    st.markdown(card, unsafe_allow_html=True)
+            if resultado.recommendations:
+                colunas_cards = st.columns(len(resultado.recommendations))
+                for coluna, recommendation in zip(
+                    colunas_cards,
+                    resultado.recommendations,
+                ):
+                    with coluna:
+                        st.markdown(
+                            renderizar_card_recomendacao(recommendation),
+                            unsafe_allow_html=True,
+                        )
+            else:
+                st.info("Não encontramos peças complementares no catálogo.")
 else:
     st.markdown("""
     <div class="empty-state">

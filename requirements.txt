@@ -5,3 +5,6 @@ Pillow
 torch
 transformers
 streamlit
+pytest
+pytest-cov
+torchvision

@@ -21,3 +21,19 @@ python .\src\02_vetorizar_catalogo.py
 python .\src\03_mecanismo_recomendacao.py
 python -m streamlit run .\app.py
 ```
+
+## Testes
+
+Instale as dependências e execute os testes a partir da raiz:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pytest
+```
+
+O teste marcado como `integration` usa a primeira imagem disponível no catálogo
+consolidado e precisa de acesso à internet. Para executar apenas esse teste:
+
+```bash
+python -m pytest -m integration
+```

@@ -712,8 +712,10 @@ model, processor, device = carregar_modelo()
 df_catalogo, embeddings_catalogo = carregar_catalogo_e_embeddings(PROCESSED_DIR)
 
 # --- PAINEL LATERAL (Filtros e Entrada) ---
-imagem_entrada, _, genero_selecionado = selecionar_imagem_entrada(
-    df_catalogo
+imagem_entrada, _, genero_selecionado, max_recommendations = (
+    selecionar_imagem_entrada(
+        df_catalogo
+    )
 )
 
 # --- ÁREA PRINCIPAL DA APLICAÇÃO ---
@@ -745,6 +747,7 @@ if imagem_entrada is not None:
                 catalog=df_catalogo,
                 catalog_embeddings=embeddings_catalogo,
                 gender=genero_selecionado,
+                max_recommendations_per_category=max_recommendations,
             )
 
             st.markdown(
@@ -756,16 +759,27 @@ if imagem_entrada is not None:
                 unsafe_allow_html=True,
             )
             if resultado.recommendations:
-                colunas_cards = st.columns(len(resultado.recommendations))
-                for coluna, recommendation in zip(
-                    colunas_cards,
-                    resultado.recommendations,
-                ):
+                categorias = []
+                
+                for recomendation in resultado.recommendations:
+                    if recomendation.category not in categorias:
+                        categorias.append(recomendation.category)
+                     
+                colunas_categorias = st.columns(len(categorias))
+                
+                for coluna, categoria in zip(colunas_categorias, categorias):
+                    recommendations_categoria = [
+                        recomendation
+                        for recomendation in resultado.recommendations
+                        if recomendation.category == categoria
+                    ]
                     with coluna:
-                        st.markdown(
-                            renderizar_card_recomendacao(recommendation),
-                            unsafe_allow_html=True,
-                        )
+                        st.markdown(f"### {categoria}")
+                        for recomendation in recommendations_categoria:
+                            st.markdown(
+                                renderizar_card_recomendacao(recomendation),
+                                unsafe_allow_html=True,
+                            )   
             else:
                 st.info("Não encontramos peças complementares no catálogo.")
 else:

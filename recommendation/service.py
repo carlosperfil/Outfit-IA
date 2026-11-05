@@ -31,7 +31,13 @@ def recommend(
     catalog: pd.DataFrame,
     catalog_embeddings: np.ndarray,
     gender: str,
+    max_recommendations_per_category: int = 1,
 ) -> RecommendationResult:
+    if not 1 <= max_recommendations_per_category <= 3:
+        raise ValueError(
+            "max_recommendations_per_category deve estar entre 1 e 3."
+        )
+
     filtered = catalog[catalog["genero"] == gender].copy()
 
     if filtered.empty:
@@ -63,14 +69,18 @@ def recommend(
         if candidates.empty:
             continue
 
-        best = candidates.loc[candidates["score"].idxmax()]
+        best_candidates = candidates.nlargest(
+            max_recommendations_per_category,
+            "score",
+        )
 
-        recommendations.append(
+        recommendations.extend(
             Recommendation(
                 category=category,
-                item=best.to_dict(),
-                score=float(best["score"]),
+                item=row.to_dict(),
+                score=float(row["score"]),
             )
+            for _, row in best_candidates.iterrows()
         )
 
     return RecommendationResult(

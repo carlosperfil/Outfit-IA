@@ -1,16 +1,12 @@
 import streamlit as st
-import pandas as pd
-import numpy as np
-import torch
-import requests
-import io
-import base64
 import textwrap
 from pathlib import Path
-from PIL import Image
-from transformers import CLIPProcessor, CLIPModel
 from recommendation.service import recommend
-from recommendation.types import Recommendation
+from services.catalog_service import carregar_catalogo_e_embeddings
+from services.clip_service import carregar_modelo, extrair_embedding
+from ui.recommendation_card import renderizar_card_recomendacao
+from ui.input_selector import selecionar_imagem_entrada
+from utils.image_utils import pil_to_base64
 
 ROOT_DIR = Path(__file__).resolve().parent
 PROCESSED_DIR = ROOT_DIR / 'data' / 'processed'
@@ -21,38 +17,6 @@ st.set_page_config(
     layout="wide"
 )
 
-
-# ── Helpers de imagem ───────────────────────────────────
-def pil_to_base64(img, max_width=480):
-    """Converte PIL Image para data URI base64 (JPEG), redimensionando para performance."""
-    img_copy = img.copy()
-    ratio = max_width / img_copy.width
-    new_size = (max_width, int(img_copy.height * ratio))
-    img_copy = img_copy.resize(new_size, Image.LANCZOS)
-    buf = io.BytesIO()
-    img_copy.save(buf, format="JPEG", quality=85)
-    b64 = base64.b64encode(buf.getvalue()).decode()
-    return f"data:image/jpeg;base64,{b64}"
-
-
-def recortar_peca(img, categoria=None):
-    """Recorta a imagem para focar na peça de roupa, removendo cabeça/pés.
-
-    - Parte de Cima: foca no torso superior (15%-60% da altura)
-    - Parte de Baixo: foca na parte inferior (40%-85% da altura)
-    - Casacos/outros: foca no centro (10%-75% da altura)
-    """
-    w, h = img.size
-    margin_x = int(w * 0.08)
-
-    if categoria == 'Parte de Cima':
-        top, bottom = int(h * 0.12), int(h * 0.58)
-    elif categoria == 'Parte de Baixo':
-        top, bottom = int(h * 0.38), int(h * 0.88)
-    else:
-        top, bottom = int(h * 0.10), int(h * 0.78)
-
-    return img.crop((margin_x, top, w - margin_x, bottom))
 
 st.markdown("""
 <style>
@@ -744,99 +708,13 @@ st.markdown("""
 </section>
 """, unsafe_allow_html=True)
 
-# 1. Carregar Modelo CLIP e Dados (Com Cache para alta performance)
-@st.cache_resource
-def carregar_modelo():
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    model_id = "openai/clip-vit-base-patch32"
-    model = CLIPModel.from_pretrained(model_id).to(device)
-    processor = CLIPProcessor.from_pretrained(model_id)
-    return model, processor, device
-
-@st.cache_data
-def carregar_catalogo_e_embeddings():
-    df = pd.read_csv(PROCESSED_DIR / 'catalogo_renner_consolidado.csv')
-    embeddings = np.load(PROCESSED_DIR / 'embeddings_catalogo.npy')
-    return df, embeddings
-
 model, processor, device = carregar_modelo()
-df_catalogo, embeddings_catalogo = carregar_catalogo_e_embeddings()
-
-def extrair_embedding(imagem_pil):
-    inputs = processor(images=imagem_pil, return_tensors="pt").to(device)
-    with torch.no_grad():
-        features = model.get_image_features(**inputs)
-        if not isinstance(features, torch.Tensor):
-            features = features.pooler_output
-        features = features / features.norm(p=2, dim=-1, keepdim=True)
-        return features.cpu().numpy().flatten()
-
-def descarregar_imagem_url(url):
-    try:
-        res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=5)
-        if res.status_code == 200:
-            return Image.open(io.BytesIO(res.content)).convert('RGB')
-    except Exception:
-        pass
-    return None
-
-
-def renderizar_card_recomendacao(recommendation: Recommendation) -> str:
-    """Monta o HTML de uma recomendação, mantendo a regra fora da camada visual."""
-    item = recommendation.item
-    img_sug = descarregar_imagem_url(item['image'])
-    img_tag = ""
-
-    if img_sug:
-        b64_sug = pil_to_base64(img_sug, max_width=400)
-        img_tag = (
-            f'<img src="{b64_sug}" class="card-img" '
-            f'alt="{item["title"]}" />'
-        )
-
-    preco = item['preco_limpo']
-    preco_texto = f"R$ {preco:.2f}" if pd.notna(preco) else "Preço não informado"
-
-    return textwrap.dedent(
-        f"""\
-        <div class="recommendation-card">
-        <h3>{recommendation.category}</h3>
-        <strong>{item['title']}</strong>
-        <p class="item-meta">{preco_texto}  |  {item['color']}</p>
-        <span class="metric">Afinidade {recommendation.score:.2%}</span>
-        {img_tag}
-        <br/>
-        <a href="{item['item_page_link']}" target="_blank" class="product-link">Ver na Renner</a>
-        </div>"""
-    ).strip()
+df_catalogo, embeddings_catalogo = carregar_catalogo_e_embeddings(PROCESSED_DIR)
 
 # --- PAINEL LATERAL (Filtros e Entrada) ---
-st.sidebar.markdown("## Outfit IA")
-st.sidebar.caption("Curadoria visual personalizada")
-st.sidebar.markdown("---")
-st.sidebar.markdown("### Configuração")
-genero_selecionado = st.sidebar.selectbox("Coleção", ["Masculino", "Feminino"])
-
-opcao_entrada = st.sidebar.radio("Fonte da peça", ["Upload de Foto", "Exemplo do Catálogo"])
-
-imagem_entrada = None
-categoria_entrada = None
-
-if opcao_entrada == "Upload de Foto":
-    ficheiro_enviado = st.sidebar.file_uploader("Envie a foto de uma peça de roupa:", type=["jpg", "png", "jpeg"])
-    if ficheiro_enviado is not None:
-        imagem_entrada = Image.open(ficheiro_enviado).convert("RGB")
-else:
-    # Sorteia/Seleciona um item de exemplo do catálogo
-    items_genero = df_catalogo[df_catalogo['genero'] == genero_selecionado]
-    item_escolhido_nome = st.sidebar.selectbox("Selecione um produto de teste:", items_genero['title'].unique())
-    item_row = items_genero[items_genero['title'] == item_escolhido_nome].iloc[0]
-    categoria_entrada = item_row['categoria_macro']
-
-    st.sidebar.write(f"**Categoria:** {categoria_entrada}")
-    img_raw = descarregar_imagem_url(item_row['image'])
-    if img_raw:
-        imagem_entrada = img_raw
+imagem_entrada, _, genero_selecionado = selecionar_imagem_entrada(
+    df_catalogo
+)
 
 # --- ÁREA PRINCIPAL DA APLICAÇÃO ---
 if imagem_entrada is not None:
@@ -858,7 +736,12 @@ if imagem_entrada is not None:
     with col_recom:
         with st.spinner("Calculando similaridade vetorial e compondo o look..."):
             resultado = recommend(
-                query_embedding=extrair_embedding(imagem_entrada),
+                query_embedding=extrair_embedding(
+                    imagem_entrada,
+                    model,
+                    processor,
+                    device,
+                ),
                 catalog=df_catalogo,
                 catalog_embeddings=embeddings_catalogo,
                 gender=genero_selecionado,

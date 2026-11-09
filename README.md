@@ -1,6 +1,8 @@
 # Outfit IA
 
-Aplicação de recomendação de looks baseada em embeddings visuais do modelo CLIP.
+Aplicação de recomendação de looks baseada em embeddings visuais do modelo CLIP
+e compatibilidade de cores. A recomendação monta outfits completos com uma peça
+de cada categoria complementar, podendo retornar até três combinações.
 
 ## Estrutura
 

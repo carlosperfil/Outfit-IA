@@ -3,7 +3,11 @@ import textwrap
 from pathlib import Path
 from recommendation.service import recommend
 from services.catalog_service import carregar_catalogo_e_embeddings
-from services.clip_service import carregar_modelo, extrair_embedding
+from services.clip_service import (
+    carregar_modelo,
+    detectar_cor_dominante,
+    extrair_embedding,
+)
 from ui.recommendation_card import renderizar_card_recomendacao
 from ui.input_selector import selecionar_imagem_entrada
 from utils.image_utils import pil_to_base64
@@ -747,7 +751,8 @@ if imagem_entrada is not None:
                 catalog=df_catalogo,
                 catalog_embeddings=embeddings_catalogo,
                 gender=genero_selecionado,
-                max_recommendations_per_category=max_recommendations,
+                max_outfits=max_recommendations,
+                query_color=detectar_cor_dominante(imagem_entrada),
             )
 
             st.markdown(
@@ -758,30 +763,22 @@ if imagem_entrada is not None:
                 f'</div>',
                 unsafe_allow_html=True,
             )
-            if resultado.recommendations:
-                categorias = []
-                
-                for recomendation in resultado.recommendations:
-                    if recomendation.category not in categorias:
-                        categorias.append(recomendation.category)
-                     
-                colunas_categorias = st.columns(len(categorias))
-                
-                for coluna, categoria in zip(colunas_categorias, categorias):
-                    recommendations_categoria = [
-                        recomendation
-                        for recomendation in resultado.recommendations
-                        if recomendation.category == categoria
-                    ]
-                    with coluna:
-                        st.markdown(f"### {categoria}")
-                        for recomendation in recommendations_categoria:
+            if resultado.outfits:
+                for index, outfit in enumerate(resultado.outfits, start=1):
+                    st.markdown(
+                        f"### Outfit {index} · Afinidade {outfit.score:.2%}"
+                    )
+                    colunas = st.columns(len(outfit.recommendations))
+                    for coluna, recommendation in zip(
+                        colunas, outfit.recommendations
+                    ):
+                        with coluna:
                             st.markdown(
-                                renderizar_card_recomendacao(recomendation),
+                                renderizar_card_recomendacao(recommendation),
                                 unsafe_allow_html=True,
-                            )   
+                            )
             else:
-                st.info("Não encontramos peças complementares no catálogo.")
+                st.info("Não encontramos um outfit completo no catálogo.")
 else:
     st.markdown("""
     <div class="empty-state">

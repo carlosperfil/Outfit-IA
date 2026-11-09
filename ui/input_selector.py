@@ -21,10 +21,10 @@ def selecionar_imagem_entrada(
         ["Upload de Foto", "Exemplo do Catálogo"],
     )
     max_recommendations = st.sidebar.selectbox(
-        "Recomendações por categoria",
+        "Outfits completos",
         [1, 2, 3],
         index=0,
-        help="Escolha até três opções de cada categoria complementar.",
+        help="Escolha até três combinações completas de peças.",
     )
 
     if input_option == "Upload de Foto":

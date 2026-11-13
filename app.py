@@ -806,6 +806,29 @@ st.markdown("""
         transform: translateY(-1px);
     }
 
+    [data-testid="stForm"] [data-testid="stFormSubmitButton"] > button {
+        border: 1px solid var(--accent) !important;
+        border-radius: var(--radius-sm) !important;
+        background: var(--accent) !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+    }
+
+    [data-testid="stForm"] [data-testid="stFormSubmitButton"] > button:hover {
+        border-color: var(--accent-3) !important;
+        background: var(--accent-3) !important;
+        color: #ffffff !important;
+    }
+
+    [data-testid="stForm"] [data-testid="stRadio"] label {
+        color: var(--accent) !important;
+        font-size: 1.8rem !important;
+    }
+
+    [data-testid="stForm"] [data-testid="stRadio"] label > div:first-child {
+        display: none !important;
+    }
+
     [data-testid="stSidebar"] .stButton > button {
         width: 100%;
         border-color: var(--accent) !important;
@@ -1348,9 +1371,9 @@ if deve_exibir_resultado:
             )
             with st.form("formulario_avaliacao"):
                 nota = st.radio(
-                    "Qual nota você dá para este look?",
+                    "Avalie este look",
                     [1, 2, 3, 4, 5],
-                    format_func=lambda valor: "★" * valor,
+                    format_func=lambda _: "★",
                     horizontal=True,
                 )
                 comentario = st.text_area(

@@ -11,7 +11,7 @@ Aplicação de recomendação de looks baseada em embeddings visuais do modelo C
 - `src/03_mecanismo_recomendacao.py`: executa um teste de recomendação.
 - `app.py`: interface Streamlit.
 
-Na interface, a fonte `Tirar ou escolher foto` permite tirar uma foto em tela
+Na interface, a fonte `Adicionar foto` permite tirar uma foto em tela
 cheia pelo celular ou selecionar uma imagem existente.
 Após a captura, selecione a peça de foco; somente a metade correspondente será
 enviada ao CLIP. O mesmo fluxo de seleção está disponível para fotos enviadas.

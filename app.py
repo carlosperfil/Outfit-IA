@@ -936,7 +936,7 @@ genero_selecionado = st.sidebar.selectbox("Coleção", ["Masculino", "Feminino"]
 
 opcao_entrada = st.sidebar.radio(
     "Fonte da peça",
-    ["Tirar ou escolher foto", "Upload de Foto", "Exemplo do Catálogo"],
+    ["Adicionar foto", "Exemplo do Catálogo"],
 )
 
 imagem_entrada = None
@@ -944,17 +944,13 @@ categoria_entrada = None
 imagem_processada = None
 estilo_combinacao = None
 
-if opcao_entrada == "Tirar ou escolher foto":
+if opcao_entrada == "Adicionar foto":
     foto_camera = st.sidebar.file_uploader(
-        "Tirar ou escolher foto",
+        "Adicionar foto",
         type=["jpg", "png", "jpeg"],
     )
     if foto_camera is not None:
         imagem_entrada = Image.open(foto_camera).convert("RGB")
-elif opcao_entrada == "Upload de Foto":
-    ficheiro_enviado = st.sidebar.file_uploader("Envie a foto de uma peça de roupa:", type=["jpg", "png", "jpeg"])
-    if ficheiro_enviado is not None:
-        imagem_entrada = Image.open(ficheiro_enviado).convert("RGB")
 
 if opcao_entrada == "Exemplo do Catálogo":
     # Sorteia/Seleciona um item de exemplo do catálogo

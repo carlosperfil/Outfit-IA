@@ -146,12 +146,15 @@ st.markdown("""
     }
 
     [data-testid="stFileUploader"] section > div > div {
+        position: relative !important;
         display: flex !important;
         flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
         gap: 0.35rem !important;
-        min-height: 5.2rem !important;
+        min-height: 6rem !important;
+        width: 100% !important;
+        margin: 0 auto !important;
         text-align: center !important;
     }
 

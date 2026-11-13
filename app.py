@@ -963,14 +963,14 @@ st.markdown("""
     <div class="hero-grid"></div>
     <span class="hero-kicker">Outfit IA · Curadoria visual inteligente</span>
     <h1>Vista sua melhor<br><span class="gradient-text">versão.</span></h1>
-    <p class="hero-desc">Descubra combinações precisas a partir de uma única peça. Uma experiência de curadoria visual potenciada por inteligência artificial, feita para o seu estilo.</p>
+    <p class="hero-desc">Descubra combinações precisas a partir de uma única peça. Uma experiência de curadoria visual potencializada por inteligência artificial, feita para o seu estilo.</p>
     <div class="hero-stats">
         <div class="hero-stat">
             <span class="hero-stat-value">CLIP</span>
             <span class="hero-stat-label">Modelo de visão</span>
         </div>
         <div class="hero-stat">
-            <span class="hero-stat-value">Real-time</span>
+            <span class="hero-stat-value">Tempo real</span>
             <span class="hero-stat-label">Recomendações instantâneas</span>
         </div>
         <div class="hero-stat">

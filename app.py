@@ -5,8 +5,10 @@ import torch
 import requests
 import io
 import base64
+import sqlite3
 import textwrap
 import unicodedata
+from datetime import datetime, timezone
 from pathlib import Path
 from PIL import Image
 from rembg import new_session, remove
@@ -14,6 +16,7 @@ from transformers import CLIPProcessor, CLIPModel
 
 ROOT_DIR = Path(__file__).resolve().parent
 PROCESSED_DIR = ROOT_DIR / 'data' / 'processed'
+FEEDBACK_DB = ROOT_DIR / 'data' / 'feedback.db'
 
 # Configuração da página Streamlit
 st.set_page_config(
@@ -150,6 +153,55 @@ def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas):
         axis=1,
     )
     return candidatos.sort_values("score_diversidade", ascending=False).iloc[0]
+
+
+def preparar_banco_feedback():
+    """Cria a tabela de avaliações caso ainda não exista."""
+    FEEDBACK_DB.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(FEEDBACK_DB) as conexao:
+        conexao.execute(
+            """
+            CREATE TABLE IF NOT EXISTS avaliacoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                criado_em TEXT NOT NULL,
+                nota INTEGER NOT NULL CHECK (nota BETWEEN 1 AND 5),
+                comentario TEXT,
+                estilo TEXT,
+                categoria TEXT,
+                compatibilidade_media REAL
+            )
+            """
+        )
+
+
+def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_media):
+    """Persiste uma avaliação do look e o contexto usado para gerá-lo."""
+    preparar_banco_feedback()
+    with sqlite3.connect(FEEDBACK_DB) as conexao:
+        conexao.execute(
+            """
+            INSERT INTO avaliacoes
+                (criado_em, nota, comentario, estilo, categoria, compatibilidade_media)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                datetime.now(timezone.utc).isoformat(),
+                nota,
+                comentario.strip() or None,
+                estilo,
+                categoria,
+                compatibilidade_media,
+            ),
+        )
+
+
+def resumo_avaliacoes():
+    """Retorna a média e a quantidade de avaliações registradas."""
+    preparar_banco_feedback()
+    with sqlite3.connect(FEEDBACK_DB) as conexao:
+        return conexao.execute(
+            "SELECT COUNT(*), AVG(nota) FROM avaliacoes"
+        ).fetchone()
 
 st.markdown("""
 <style>
@@ -1149,6 +1201,7 @@ entrada_assinatura = (
 if st.session_state.get("entrada_assinatura") != entrada_assinatura:
     st.session_state["entrada_assinatura"] = entrada_assinatura
     st.session_state["gerar_combinacoes"] = False
+    st.session_state["avaliacao_enviada"] = False
 
 if st.sidebar.button("Gerar combinações", use_container_width=True):
     st.session_state["gerar_combinacoes"] = True
@@ -1223,6 +1276,7 @@ if deve_exibir_resultado:
 
             cards = []
             cores_usadas = set()
+            compatibilidades = []
             for cat_comp in cats_complementares:
                 if cat_comp == 'Tênis':
                     df_cat = df_filtrado[df_filtrado['subcategoria'] == cat_comp]
@@ -1238,6 +1292,7 @@ if deve_exibir_resultado:
                     cores_usadas,
                 )
                 cores_usadas.add(normalizar_cor(melhor_item["color"]))
+                compatibilidades.append(float(melhor_item["score_diversidade"]))
 
                 # As imagens do catálogo já são recortes individuais das peças.
                 img_sug = descarregar_imagem_url(melhor_item['image'])
@@ -1282,6 +1337,50 @@ if deve_exibir_resultado:
             for coluna, card in zip(colunas_cards, cards):
                 with coluna:
                     st.markdown(card, unsafe_allow_html=True)
+
+            compatibilidade_media = float(np.mean(compatibilidades)) if compatibilidades else None
+            st.markdown(
+                '<div class="panel feedback-panel">'
+                '<p class="panel-title">Avalie esta combinação</p>'
+                '<p class="panel-subtitle">Sua opinião ajuda a medir a satisfação e melhorar as recomendações.</p>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            with st.form("formulario_avaliacao"):
+                nota = st.radio(
+                    "Qual nota você dá para este look?",
+                    [1, 2, 3, 4, 5],
+                    format_func=lambda valor: "★" * valor,
+                    horizontal=True,
+                )
+                comentario = st.text_area(
+                    "Comentário (opcional)",
+                    placeholder="Conte rapidamente o que achou da combinação.",
+                )
+                enviar_avaliacao = st.form_submit_button("Enviar avaliação")
+
+            if enviar_avaliacao:
+                try:
+                    registrar_avaliacao(
+                        nota,
+                        comentario,
+                        estilo_combinacao,
+                        cat_detetada,
+                        compatibilidade_media,
+                    )
+                except sqlite3.Error as exc:
+                    st.error(f"Não foi possível salvar sua avaliação: {exc}")
+                else:
+                    st.session_state["avaliacao_enviada"] = True
+                    st.success("Obrigado! Sua avaliação foi registrada.")
+
+            if st.session_state.get("avaliacao_enviada"):
+                quantidade_avaliacoes, media_avaliacoes = resumo_avaliacoes()
+                if quantidade_avaliacoes:
+                    st.caption(
+                        f"Satisfação média: {media_avaliacoes:.1f}/5 "
+                        f"({quantidade_avaliacoes} avaliação(ões))"
+                    )
 else:
     st.markdown("""
     <div class="empty-state">

@@ -8,3 +8,4 @@ bermuda-*.jpg
 
 # Arquivos locais do Streamlit
 .streamlit/secrets.toml
+data/feedback.db

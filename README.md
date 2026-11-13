@@ -24,6 +24,10 @@ a peça antes da análise. A seleção final combina 60% de similaridade visual
 do CLIP, 25% de compatibilidade de cor e 15% de compatibilidade de estilo,
 com uma penalização para evitar repetir cores entre as peças sugeridas.
 
+Após visualizar o resultado, o usuário pode dar uma nota de 1 a 5 estrelas e
+deixar um comentário opcional. As avaliações são armazenadas localmente em
+`data/feedback.db` para acompanhar a satisfação média durante os testes.
+
 ## Execução
 
 A partir da raiz do projeto:

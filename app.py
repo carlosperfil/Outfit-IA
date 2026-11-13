@@ -946,7 +946,7 @@ estilo_combinacao = None
 
 if opcao_entrada == "Tirar foto":
     foto_camera = st.sidebar.camera_input(
-        "Tire uma foto mostrando a camisa e o short:"
+        "Tire uma foto de uma peça de roupa:"
     )
     if foto_camera is not None:
         imagem_entrada = Image.open(foto_camera).convert("RGB")

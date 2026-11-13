@@ -28,6 +28,12 @@ Após visualizar o resultado, o usuário pode dar uma nota de 1 a 5 estrelas e
 deixar um comentário opcional. As avaliações são armazenadas localmente em
 `data/feedback.db` para acompanhar a satisfação média durante os testes.
 
+Para consultar as avaliações, abra a seção `Área administrativa` no aplicativo
+e informe a senha configurada em `.streamlit/secrets.toml`. Depois da
+autenticação, é possível visualizar as métricas e baixar os dados em CSV.
+No Streamlit Cloud, configure a mesma chave `ADMIN_PASSWORD` em
+`Settings > Secrets`; a senha nunca deve ser adicionada ao código.
+
 ## Execução
 
 A partir da raiz do projeto:

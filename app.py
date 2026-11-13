@@ -5,6 +5,7 @@ import torch
 import requests
 import io
 import base64
+import hmac
 import sqlite3
 import textwrap
 import unicodedata
@@ -202,6 +203,30 @@ def resumo_avaliacoes():
         return conexao.execute(
             "SELECT COUNT(*), AVG(nota) FROM avaliacoes"
         ).fetchone()
+
+
+def carregar_avaliacoes():
+    """Carrega as avaliações para visualização e exportação administrativa."""
+    preparar_banco_feedback()
+    with sqlite3.connect(FEEDBACK_DB) as conexao:
+        return pd.read_sql_query(
+            """
+            SELECT criado_em, nota, comentario, estilo, categoria,
+                   compatibilidade_media
+            FROM avaliacoes
+            ORDER BY criado_em DESC
+            """,
+            conexao,
+        )
+
+
+def autenticar_admin(senha):
+    """Valida a senha administrativa configurada nos secrets do Streamlit."""
+    senha_configurada = st.secrets.get("ADMIN_PASSWORD", "")
+    return bool(senha_configurada) and hmac.compare_digest(
+        str(senha),
+        str(senha_configurada),
+    )
 
 st.markdown("""
 <style>
@@ -1229,6 +1254,15 @@ if st.session_state.get("entrada_assinatura") != entrada_assinatura:
 if st.sidebar.button("Gerar combinações", use_container_width=True):
     st.session_state["gerar_combinacoes"] = True
 
+with st.sidebar.expander("Área administrativa"):
+    senha_admin = st.text_input("Senha", type="password", key="senha_admin")
+    if st.button("Acessar avaliações", key="acessar_avaliacoes"):
+        if autenticar_admin(senha_admin):
+            st.session_state["admin_autenticado"] = True
+        else:
+            st.session_state["admin_autenticado"] = False
+            st.error("Senha administrativa inválida.")
+
 deve_exibir_resultado = (
     imagem_entrada is not None
     and st.session_state.get("gerar_combinacoes", False)
@@ -1404,6 +1438,7 @@ if deve_exibir_resultado:
                         f"Satisfação média: {media_avaliacoes:.1f}/5 "
                         f"({quantidade_avaliacoes} avaliação(ões))"
                     )
+
 else:
     st.markdown("""
     <div class="empty-state">
@@ -1411,3 +1446,29 @@ else:
         <p class="panel-subtitle">Escolha uma opção na barra lateral para começar a explorar combinações inteligentes.</p>
     </div>
     """, unsafe_allow_html=True)
+
+if st.session_state.get("admin_autenticado"):
+    st.markdown(
+        '<div class="panel feedback-panel">'
+        '<p class="panel-title">Avaliações coletadas</p>'
+        '<p class="panel-subtitle">Acesso administrativo aos dados de satisfação.</p>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    avaliacoes = carregar_avaliacoes()
+    if avaliacoes.empty:
+        st.info("Ainda não há avaliações registradas.")
+    else:
+        media_admin = avaliacoes["nota"].mean()
+        col_media, col_total = st.columns(2)
+        col_media.metric("Satisfação média", f"{media_admin:.1f}/5")
+        col_total.metric("Total de avaliações", len(avaliacoes))
+        st.dataframe(avaliacoes, use_container_width=True, hide_index=True)
+        csv_avaliacoes = avaliacoes.to_csv(index=False).encode("utf-8-sig")
+        st.download_button(
+            "Baixar avaliações em CSV",
+            data=csv_avaliacoes,
+            file_name="avaliacoes_outfit_ia.csv",
+            mime="text/csv",
+            key="baixar_avaliacoes",
+        )

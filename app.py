@@ -1363,8 +1363,8 @@ entrada_assinatura = (
     opcao_entrada,
     genero_selecionado,
     locals().get("item_escolhido_nome", None),
-    getattr(locals().get("foto_camera"), "file_id", None),
     getattr(locals().get("foto_camera"), "name", None),
+    getattr(locals().get("foto_camera"), "size", None),
     categoria_entrada,
     estilo_combinacao,
 )

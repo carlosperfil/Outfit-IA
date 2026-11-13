@@ -879,12 +879,29 @@ st.markdown("""
         }
 
         .recommendation-card {
+            min-height: 0;
+            height: auto;
             padding: 1rem;
+            overflow: hidden;
         }
 
         .recommendation-card .card-img {
+            display: block;
+            width: 100%;
             max-height: 22rem;
             object-fit: contain;
+        }
+
+        [data-testid="stHorizontalBlock"] {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 1rem !important;
+        }
+
+        [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+            width: 100% !important;
+            min-width: 100% !important;
+            flex: 1 1 100% !important;
         }
 
         .status-badge {

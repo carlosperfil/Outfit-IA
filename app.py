@@ -1373,7 +1373,7 @@ if deve_exibir_resultado:
                 nota = st.radio(
                     "Avalie este look",
                     [1, 2, 3, 4, 5],
-                    format_func=lambda _: "★",
+                    format_func=lambda valor: "★" * valor,
                     horizontal=True,
                 )
                 comentario = st.text_area(

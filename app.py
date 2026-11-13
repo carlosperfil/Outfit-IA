@@ -837,25 +837,6 @@ st.markdown("""
             width: min(94vw, 30rem);
         }
 
-        [data-testid="stSidebar"] [data-testid="stCameraInput"] {
-            width: 100%;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stCameraInput"] video,
-        [data-testid="stSidebar"] [data-testid="stCameraInput"] img {
-            width: 100% !important;
-            min-height: 16rem;
-            max-height: 70vh;
-            object-fit: cover;
-            border-radius: var(--radius-md);
-        }
-
-        [data-testid="stSidebar"] [data-testid="stCameraInput"] button {
-            min-height: 3rem;
-            width: 100%;
-            font-size: 1rem;
-        }
-
         [data-testid="stSidebar"] [data-testid="stFileUploader"] section {
             padding: 0.8rem;
         }
@@ -955,7 +936,7 @@ genero_selecionado = st.sidebar.selectbox("Coleção", ["Masculino", "Feminino"]
 
 opcao_entrada = st.sidebar.radio(
     "Fonte da peça",
-    ["Tirar foto", "Upload de Foto", "Exemplo do Catálogo"],
+    ["Tirar ou escolher foto", "Upload de Foto", "Exemplo do Catálogo"],
 )
 
 imagem_entrada = None
@@ -963,9 +944,10 @@ categoria_entrada = None
 imagem_processada = None
 estilo_combinacao = None
 
-if opcao_entrada == "Tirar foto":
-    foto_camera = st.sidebar.camera_input(
-        "Tire uma foto de uma peça de roupa:"
+if opcao_entrada == "Tirar ou escolher foto":
+    foto_camera = st.sidebar.file_uploader(
+        "Tire uma foto em tela cheia ou escolha uma imagem:",
+        type=["jpg", "png", "jpeg"],
     )
     if foto_camera is not None:
         imagem_entrada = Image.open(foto_camera).convert("RGB")

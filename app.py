@@ -522,6 +522,7 @@ st.markdown("""
     .recommendation-card {
         min-height: 100%;
         padding: 1.25rem;
+        margin: 0 0.4rem 1rem;
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
         background: rgba(255, 255, 255, 0.72);
@@ -882,6 +883,7 @@ st.markdown("""
             min-height: 0;
             height: auto;
             padding: 1rem;
+            margin: 0 0 1rem;
             overflow: hidden;
         }
 
@@ -902,6 +904,7 @@ st.markdown("""
             width: 100% !important;
             min-width: 100% !important;
             flex: 1 1 100% !important;
+            padding: 0 !important;
         }
 
         .status-badge {
@@ -1169,7 +1172,7 @@ if deve_exibir_resultado:
                         <span class="metric">Afinidade {melhor_item['score']:.2%}</span>
                         {img_tag}
                         <br/>
-                        <a href="{melhor_item['item_page_link']}" target="_blank" class="product-link">Ver na Renner</a>
+                        <a href="{melhor_item['item_page_link']}" target="_blank" class="product-link">Ver na loja</a>
                         </div>"""
                     ).strip()
                 )

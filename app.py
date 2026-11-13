@@ -167,6 +167,12 @@ st.markdown("""
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
 
+    [data-testid="stIconMaterial"],
+    .material-symbols-rounded,
+    .material-icons {
+        font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
+    }
+
     .stApp {
         background: var(--bg-deep);
     }
@@ -745,6 +751,19 @@ st.markdown("""
 
     /* ── Mobile-only layout ─────────────────────────── */
     @media (max-width: 768px) {
+        [data-testid="stHeader"] [data-testid="stIconMaterial"] {
+            font-family: Arial, sans-serif !important;
+            font-size: 0 !important;
+        }
+
+        [data-testid="stHeader"] [data-testid="stIconMaterial"]::after {
+            content: "☰";
+            color: var(--text-secondary);
+            font-family: Arial, sans-serif !important;
+            font-size: 1.25rem;
+            line-height: 1;
+        }
+
         [data-testid="stMainBlockContainer"] .block-container,
         .block-container {
             width: 100%;

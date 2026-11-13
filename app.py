@@ -160,7 +160,7 @@ def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas):
         ),
         axis=1,
     )
-    return candidatos.sort_values("score_diversidade", ascending=False).iloc[0]
+    return candidatos.sort_values("score_diversidade", ascending=False).head(5)
 
 
 def preparar_banco_feedback():
@@ -1455,7 +1455,7 @@ if deve_exibir_resultado:
             if cat_detetada != 'Calçados':
                 cats_complementares.append('Tênis')
 
-            cards = []
+            cards_categorias = []  # lista de (cat_comp, top_items_df)
             cores_usadas = set()
             compatibilidades = []
             for cat_comp in cats_complementares:
@@ -1466,38 +1466,16 @@ if deve_exibir_resultado:
 
                 if df_cat.empty:
                     continue
-                melhor_item = selecionar_item_diverso(
+                top_items = selecionar_item_diverso(
                     df_cat,
                     cores_alvo,
                     estilo_combinacao,
                     cores_usadas,
                 )
+                melhor_item = top_items.iloc[0]
                 cores_usadas.add(normalizar_cor(melhor_item["color"]))
                 compatibilidades.append(float(melhor_item["score_diversidade"]))
-
-                # As imagens do catálogo já são recortes individuais das peças.
-                img_sug = descarregar_imagem_url(melhor_item['image'])
-                img_tag = ""
-                if img_sug:
-                    b64_sug = pil_to_base64(img_sug, max_width=400)
-                    img_tag = f'<img src="{b64_sug}" class="card-img" alt="{melhor_item["title"]}" />'
-
-                preco = melhor_item['preco_limpo']
-                preco_texto = f"R$ {preco:.2f}" if pd.notna(preco) else "Preço não informado"
-                cards.append(
-                    textwrap.dedent(
-                        f"""\
-                        <div class="recommendation-card">
-                        <h3>{cat_comp}</h3>
-                        <strong>{melhor_item['title']}</strong>
-                        <p class="item-meta">{preco_texto}  |  {melhor_item['color']}</p>
-                        <span class="metric">Compatibilidade {melhor_item['score_diversidade']:.0%}</span>
-                        {img_tag}
-                        <br/>
-                        <a href="{melhor_item['item_page_link']}" target="_blank" class="product-link">Ver na loja</a>
-                        </div>"""
-                    ).strip()
-                )
+                cards_categorias.append((cat_comp, top_items.reset_index(drop=True)))
 
             badges_estilo = (
                 f'<span class="status-badge">Estilo: {estilo_combinacao}</span>'
@@ -1514,10 +1492,45 @@ if deve_exibir_resultado:
                 f'</div>',
                 unsafe_allow_html=True,
             )
-            colunas_cards = st.columns(len(cards))
-            for coluna, card in zip(colunas_cards, cards):
+            colunas_cards = st.columns(len(cards_categorias))
+            for col_idx, (coluna, (cat_comp, top_items)) in enumerate(
+                zip(colunas_cards, cards_categorias)
+            ):
                 with coluna:
-                    st.markdown(card, unsafe_allow_html=True)
+                    alt_key = f"alt_{cat_comp}"
+                    if alt_key not in st.session_state:
+                        st.session_state[alt_key] = 0
+                    idx_atual = st.session_state[alt_key] % len(top_items)
+                    item = top_items.iloc[idx_atual]
+
+                    img_sug = descarregar_imagem_url(item['image'])
+                    img_tag = ""
+                    if img_sug:
+                        b64_sug = pil_to_base64(img_sug, max_width=400)
+                        img_tag = f'<img src="{b64_sug}" class="card-img" alt="{item["title"]}" />'
+
+                    preco = item['preco_limpo']
+                    preco_texto = f"R$ {preco:.2f}" if pd.notna(preco) else "Preço não informado"
+                    has_alt = len(top_items) > 1
+                    st.markdown(
+                        textwrap.dedent(
+                            f"""\
+                            <div class="recommendation-card">
+                            <h3>{cat_comp}</h3>
+                            <strong>{item['title']}</strong>
+                            <p class="item-meta">{preco_texto}  |  {item['color']}</p>
+                            <span class="metric">Compatibilidade {item['score_diversidade']:.0%}</span>
+                            {img_tag}
+                            <br/>
+                            <a href="{item['item_page_link']}" target="_blank" class="product-link">Ver na loja</a>
+                            </div>"""
+                        ).strip(),
+                        unsafe_allow_html=True,
+                    )
+                    if has_alt:
+                        if st.button("Ver alternativa", key=f"btn_alt_{col_idx}"):
+                            st.session_state[alt_key] = idx_atual + 1
+                            st.rerun()
 
             compatibilidade_media = float(np.mean(compatibilidades)) if compatibilidades else None
             st.markdown(

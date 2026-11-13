@@ -124,6 +124,48 @@ st.markdown("""
         text-align: center !important;
     }
 
+    [data-testid="stFileUploader"] section > label {
+        display: block !important;
+        margin-bottom: 0.6rem !important;
+        color: var(--text-primary) !important;
+        font-size: 0.9rem !important;
+        font-weight: 600 !important;
+    }
+
+    [data-testid="stFileUploader"] section > label::after {
+        content: "JPG ou PNG, até 200 MB";
+        display: block;
+        margin-top: 0.3rem;
+        color: var(--text-muted);
+        font-size: 0.72rem;
+        font-weight: 400;
+    }
+
+    [data-testid="stFileUploader"] section > div > div {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 0.45rem;
+        min-height: 5rem;
+        text-align: center !important;
+    }
+
+    [data-testid="stFileUploader"] section > div > div::before {
+        content: "⇧";
+        color: var(--accent);
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    [data-testid="stFileUploader"] section > div > div::after {
+        content: "Escolher uma imagem";
+        color: var(--text-primary);
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
     [data-testid="stFileUploader"] section > span {
         display: flex !important;
         align-items: center !important;
@@ -970,10 +1012,9 @@ estilo_combinacao = None
 
 if opcao_entrada == "Adicionar foto":
     foto_camera = st.sidebar.file_uploader(
-        "Selecionar foto",
+        "Envie uma foto",
         type=["jpg", "png", "jpeg"],
     )
-    st.sidebar.caption("Limite 200MB por arquivo - JPG, PNG")
     if foto_camera is not None:
         imagem_entrada = Image.open(foto_camera).convert("RGB")
 

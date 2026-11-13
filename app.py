@@ -544,6 +544,10 @@ st.markdown("""
         margin-bottom: 1.25rem;
     }
 
+    .input-panel {
+        margin-bottom: 1.25rem;
+    }
+
     .recommendation-card h3 {
         display: inline-flex;
         align-items: center;
@@ -1087,7 +1091,7 @@ if deve_exibir_resultado:
     with col_input:
         b64_input = pil_to_base64(imagem_processada, max_width=500)
         st.markdown(textwrap.dedent(f'''
-            <div class="panel">
+            <div class="panel input-panel">
                 <p class="panel-title">Sua peça</p>
                 <p class="panel-subtitle">Imagem usada como referência</p>
                 <img src="{b64_input}" class="panel-img" alt="Peça selecionada" />

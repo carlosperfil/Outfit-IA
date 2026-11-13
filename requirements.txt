@@ -6,3 +6,4 @@ rembg[cpu]
 torch
 transformers
 streamlit
+supabase

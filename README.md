@@ -34,7 +34,25 @@ autenticação, é possível visualizar as métricas e baixar os dados em CSV.
 No Streamlit Cloud, configure a mesma chave `ADMIN_PASSWORD` em
 `Settings > Secrets`; a senha nunca deve ser adicionada ao código.
 
-## Execução
+Para persistir avaliações no Supabase (tanto localmente quanto no Streamlit Cloud):
+1. Crie a tabela executando o script [`data/supabase_schema.sql`](data/supabase_schema.sql) no SQL Editor do seu projeto Supabase.
+2. Configure as chaves em `.streamlit/secrets.toml` (ou em `Settings > Secrets` no Streamlit Cloud):
+
+```toml
+SUPABASE_URL = "https://seu-projeto.supabase.co"
+SUPABASE_KEY = "sua-chave-anon"
+ADMIN_PASSWORD = "sua-senha"
+```
+
+Quando as chaves do Supabase estiverem configuradas, o app grava e lê prioritariamente da nuvem. Caso estejam ausentes ou ocorra instabilidade de rede, o sistema realiza fallback automático para o SQLite secundário local (`data/feedback.db`).
+
+## Instalação e Execução
+
+Instale as dependências:
+
+```powershell
+pip install -r requirements.txt
+```
 
 A partir da raiz do projeto:
 

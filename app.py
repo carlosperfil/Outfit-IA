@@ -13,6 +13,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from PIL import Image
 from rembg import new_session, remove
+try:
+    from supabase import Client, create_client
+    TEM_SUPABASE_LIB = True
+except ImportError:
+    Client = None
+    create_client = None
+    TEM_SUPABASE_LIB = False
 from transformers import CLIPProcessor, CLIPModel
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -175,8 +182,9 @@ def preparar_banco_feedback():
         )
 
 
-def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_media):
-    """Persiste uma avaliação do look e o contexto usado para gerá-lo."""
+# ── Banco de Dados (Supabase primário + SQLite secundário) ──
+def _salvar_sqlite(dados):
+    """Grava a avaliação no banco SQLite local secundário."""
     preparar_banco_feedback()
     with sqlite3.connect(FEEDBACK_DB) as conexao:
         conexao.execute(
@@ -186,30 +194,122 @@ def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_med
             VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
-                datetime.now(timezone.utc).isoformat(),
-                nota,
-                comentario.strip() or None,
-                estilo,
-                categoria,
-                compatibilidade_media,
+                dados["criado_em"],
+                dados["nota"],
+                dados["comentario"],
+                dados["estilo"],
+                dados["categoria"],
+                dados["compatibilidade_media"],
             ),
         )
 
 
+@st.cache_resource
+def cliente_supabase():
+    """Cria e retorna o cliente Supabase se a biblioteca estiver instalada e as credenciais forem válidas."""
+    if not TEM_SUPABASE_LIB or create_client is None:
+        return None
+
+    supabase_url = str(st.secrets.get("SUPABASE_URL", "")).strip().rstrip("/")
+    if supabase_url.endswith("/rest/v1"):
+        supabase_url = supabase_url[:-8].rstrip("/")
+    supabase_key = str(st.secrets.get("SUPABASE_KEY", "")).strip()
+    placeholders = {
+        "",
+        "https://seu-projeto.supabase.co",
+        "https://SEU_PROJETO.supabase.co",
+        "sua-chave-anon",
+        "sua-chave-anon-aqui",
+        "SUA_CHAVE_ANON_AQUI",
+    }
+    if not supabase_url or not supabase_key or supabase_url in placeholders or supabase_key in placeholders:
+        return None
+    try:
+        return create_client(supabase_url, supabase_key)
+    except Exception:
+        return None
+
+
+def usar_supabase():
+    return cliente_supabase() is not None
+
+
+def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_media):
+    """
+    Persiste uma avaliação do look.
+    Usa o Supabase como banco primário e faz fallback automático para SQLite se houver falha.
+    Retorna uma tupla: (origem, aviso) onde origem é 'supabase', 'sqlite_fallback' ou 'sqlite'.
+    """
+    dados = {
+        "criado_em": datetime.now(timezone.utc).isoformat(),
+        "nota": int(nota),
+        "comentario": comentario.strip() if comentario and comentario.strip() else None,
+        "estilo": estilo,
+        "categoria": categoria,
+        "compatibilidade_media": float(compatibilidade_media) if compatibilidade_media is not None else None,
+    }
+
+    cliente = cliente_supabase()
+    if cliente is not None:
+        try:
+            cliente.table("avaliacoes").insert(dados).execute()
+            return "supabase", None
+        except Exception as exc:
+            # Fallback seguro para o banco local SQLite
+            _salvar_sqlite(dados)
+            return (
+                "sqlite_fallback",
+                f"Não foi possível salvar no Supabase ({exc}). A avaliação foi salva localmente no SQLite secundário.",
+            )
+
+    _salvar_sqlite(dados)
+    return "sqlite", None
+
+
 def resumo_avaliacoes():
-    """Retorna a média e a quantidade de avaliações registradas."""
+    """Retorna (quantidade, media, fonte_dados) das avaliações cadastradas."""
+    cliente = cliente_supabase()
+    if cliente is not None:
+        try:
+            resposta = cliente.table("avaliacoes").select("nota").execute()
+            if resposta.data is not None:
+                notas = [item["nota"] for item in resposta.data if item.get("nota") is not None]
+                total = len(notas)
+                media = (sum(notas) / total) if total > 0 else None
+                return total, media, "Supabase (Nuvem)"
+        except Exception:
+            pass
+
     preparar_banco_feedback()
     with sqlite3.connect(FEEDBACK_DB) as conexao:
-        return conexao.execute(
+        total, media = conexao.execute(
             "SELECT COUNT(*), AVG(nota) FROM avaliacoes"
         ).fetchone()
+        return total, media, "SQLite (Local)"
 
 
 def carregar_avaliacoes():
-    """Carrega as avaliações para visualização e exportação administrativa."""
+    """Carrega as avaliações para o painel administrativo, indicando a fonte de dados."""
+    cliente = cliente_supabase()
+    if cliente is not None:
+        try:
+            resposta = (
+                cliente.table("avaliacoes")
+                .select(
+                    "criado_em, nota, comentario, estilo, categoria, "
+                    "compatibilidade_media"
+                )
+                .order("criado_em", desc=True)
+                .execute()
+            )
+            if resposta.data is not None:
+                return pd.DataFrame(resposta.data), "Supabase (Nuvem)"
+        except Exception:
+            pass
+
     preparar_banco_feedback()
     with sqlite3.connect(FEEDBACK_DB) as conexao:
-        return pd.read_sql_query(
+        df = pd.read_sql_query(
             """
             SELECT criado_em, nota, comentario, estilo, categoria,
                    compatibilidade_media
@@ -218,6 +318,7 @@ def carregar_avaliacoes():
             """,
             conexao,
         )
+        return df, "SQLite (Local)"
 
 
 def autenticar_admin(senha):
@@ -458,6 +559,19 @@ st.markdown("""
 
     [data-testid="stSidebar"] .stCaption p {
         color: var(--text-muted) !important;
+    }
+
+    /* ── Espaçamento e estilo da Área Administrativa na base da Sidebar ── */
+    .sidebar-admin-spacer {
+        margin-top: clamp(3.5rem, 18vh, 9rem);
+        border-top: 1px solid var(--border);
+        margin-bottom: 0.85rem;
+    }
+
+    [data-testid="stSidebar"] [data-testid="stExpander"] {
+        border: 1px solid var(--border) !important;
+        border-radius: var(--radius-sm) !important;
+        background: rgba(255, 255, 255, 0.45) !important;
     }
 
     /* ── Hero Section ───────────────────────────────── */
@@ -1258,6 +1372,9 @@ if st.session_state.get("entrada_assinatura") != entrada_assinatura:
 if st.sidebar.button("Gerar combinações", use_container_width=True):
     st.session_state["gerar_combinacoes"] = True
 
+# Espaço e separador para posicionar a Área Administrativa na base da barra lateral
+st.sidebar.markdown('<div class="sidebar-admin-spacer"></div>', unsafe_allow_html=True)
+
 with st.sidebar.expander("Área administrativa"):
     with st.form("formulario_admin"):
         senha_admin = st.text_input("Senha", type="password", key="senha_admin")
@@ -1425,25 +1542,29 @@ if deve_exibir_resultado:
 
             if enviar_avaliacao:
                 try:
-                    registrar_avaliacao(
+                    origem, aviso = registrar_avaliacao(
                         nota,
                         comentario,
                         estilo_combinacao,
                         cat_detetada,
                         compatibilidade_media,
                     )
-                except sqlite3.Error as exc:
-                    st.error(f"Não foi possível salvar sua avaliação: {exc}")
-                else:
                     st.session_state["avaliacao_enviada"] = True
-                    st.success("Obrigado! Sua avaliação foi registrada.")
+                    if aviso:
+                        st.warning(aviso)
+                    elif origem == "supabase":
+                        st.success("Obrigado! Sua avaliação foi registrada com sucesso na nuvem (Supabase).")
+                    else:
+                        st.success("Obrigado! Sua avaliação foi registrada com sucesso no banco local (SQLite).")
+                except Exception as exc:
+                    st.error(f"Não foi possível salvar sua avaliação: {exc}")
 
             if st.session_state.get("avaliacao_enviada"):
-                quantidade_avaliacoes, media_avaliacoes = resumo_avaliacoes()
+                quantidade_avaliacoes, media_avaliacoes, fonte_resumo = resumo_avaliacoes()
                 if quantidade_avaliacoes:
                     st.caption(
                         f"Satisfação média: {media_avaliacoes:.1f}/5 "
-                        f"({quantidade_avaliacoes} avaliação(ões))"
+                        f"({quantidade_avaliacoes} avaliação(ões) • {fonte_resumo})"
                     )
 
 else:
@@ -1455,21 +1576,22 @@ else:
     """, unsafe_allow_html=True)
 
 if st.session_state.get("admin_autenticado"):
+    avaliacoes, fonte_admin = carregar_avaliacoes()
     st.markdown(
-        '<div class="panel feedback-panel">'
-        '<p class="panel-title">Avaliações coletadas</p>'
-        '<p class="panel-subtitle">Acesso administrativo aos dados de satisfação.</p>'
-        '</div>',
+        f'<div class="panel feedback-panel">'
+        f'<p class="panel-title">Avaliações coletadas</p>'
+        f'<p class="panel-subtitle">Acesso administrativo aos dados de satisfação ({fonte_admin}).</p>'
+        f'</div>',
         unsafe_allow_html=True,
     )
-    avaliacoes = carregar_avaliacoes()
     if avaliacoes.empty:
-        st.info("Ainda não há avaliações registradas.")
+        st.info(f"Ainda não há avaliações registradas ({fonte_admin}).")
     else:
         media_admin = avaliacoes["nota"].mean()
-        col_media, col_total = st.columns(2)
+        col_media, col_total, col_fonte = st.columns(3)
         col_media.metric("Satisfação média", f"{media_admin:.1f}/5")
         col_total.metric("Total de avaliações", len(avaliacoes))
+        col_fonte.metric("Banco de dados", fonte_admin)
         st.dataframe(avaliacoes, use_container_width=True, hide_index=True)
         csv_avaliacoes = avaliacoes.to_csv(index=False).encode("utf-8-sig")
         st.download_button(

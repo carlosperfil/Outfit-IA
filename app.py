@@ -1361,8 +1361,12 @@ if imagem_entrada is not None and opcao_entrada == "Adicionar foto":
 
 entrada_assinatura = (
     opcao_entrada,
+    genero_selecionado,
+    locals().get("item_escolhido_nome", None),
     getattr(locals().get("foto_camera"), "file_id", None),
     getattr(locals().get("foto_camera"), "name", None),
+    categoria_entrada,
+    estilo_combinacao,
 )
 if st.session_state.get("entrada_assinatura") != entrada_assinatura:
     st.session_state["entrada_assinatura"] = entrada_assinatura
@@ -1371,6 +1375,7 @@ if st.session_state.get("entrada_assinatura") != entrada_assinatura:
 
 if st.sidebar.button("Gerar combinações", use_container_width=True):
     st.session_state["gerar_combinacoes"] = True
+    st.session_state["avaliacao_enviada"] = False
 
 # Espaço e separador para posicionar a Área Administrativa na base da barra lateral
 st.sidebar.markdown('<div class="sidebar-admin-spacer"></div>', unsafe_allow_html=True)
@@ -1530,6 +1535,7 @@ if deve_exibir_resultado:
                     if has_alt:
                         if st.button("Ver alternativa", key=f"btn_alt_{col_idx}"):
                             st.session_state[alt_key] = idx_atual + 1
+                            st.session_state["avaliacao_enviada"] = False
                             st.rerun()
 
             compatibilidade_media = float(np.mean(compatibilidades)) if compatibilidades else None
@@ -1540,44 +1546,43 @@ if deve_exibir_resultado:
                 '</div>',
                 unsafe_allow_html=True,
             )
-            with st.form("formulario_avaliacao"):
-                nota = st.radio(
-                    "Avalie este look",
-                    [1, 2, 3, 4, 5],
-                    format_func=lambda valor: "★" * valor,
-                    horizontal=True,
-                )
-                comentario = st.text_area(
-                    "Comentário (opcional)",
-                    placeholder="Conte rapidamente o que achou da combinação.",
-                )
-                enviar_avaliacao = st.form_submit_button("Enviar avaliação")
 
-            if enviar_avaliacao:
-                try:
-                    origem, aviso = registrar_avaliacao(
-                        nota,
-                        comentario,
-                        estilo_combinacao,
-                        cat_detetada,
-                        compatibilidade_media,
+            if st.session_state.get("avaliacao_enviada", False):
+                st.success("Obrigado! Sua avaliação para esta combinação foi registrada.")
+            else:
+                with st.form("formulario_avaliacao"):
+                    nota = st.radio(
+                        "Avalie este look",
+                        [1, 2, 3, 4, 5],
+                        format_func=lambda valor: "★" * valor,
+                        horizontal=True,
                     )
-                    st.session_state["avaliacao_enviada"] = True
-                    if aviso:
-                        st.warning(aviso)
-                    elif origem == "supabase":
-                        st.success("Obrigado! Sua avaliação foi registrada com sucesso na nuvem (Supabase).")
-                    else:
-                        st.success("Obrigado! Sua avaliação foi registrada com sucesso no banco local (SQLite).")
-                except Exception as exc:
-                    st.error(f"Não foi possível salvar sua avaliação: {exc}")
+                    comentario = st.text_area(
+                        "Comentário (opcional)",
+                        placeholder="Conte rapidamente o que achou da combinação.",
+                    )
+                    enviar_avaliacao = st.form_submit_button("Enviar avaliação")
+
+                if enviar_avaliacao:
+                    try:
+                        origem, aviso = registrar_avaliacao(
+                            nota,
+                            comentario,
+                            estilo_combinacao,
+                            cat_detetada,
+                            compatibilidade_media,
+                        )
+                        st.session_state["avaliacao_enviada"] = True
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Não foi possível salvar sua avaliação: {exc}")
 
             if st.session_state.get("avaliacao_enviada"):
-                quantidade_avaliacoes, media_avaliacoes, fonte_resumo = resumo_avaliacoes()
+                quantidade_avaliacoes, media_avaliacoes, _ = resumo_avaliacoes()
                 if quantidade_avaliacoes:
                     st.caption(
                         f"Satisfação média: {media_avaliacoes:.1f}/5 "
-                        f"({quantidade_avaliacoes} avaliação(ões) • {fonte_resumo})"
+                        f"({quantidade_avaliacoes} avaliação(ões))"
                     )
 
 else:

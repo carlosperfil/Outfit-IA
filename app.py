@@ -125,32 +125,12 @@ st.markdown("""
     }
 
     [data-testid="stFileUploader"] section > label {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 0.55rem !important;
-        min-height: 2.5rem !important;
-        margin: 0 !important;
+        display: block !important;
+        min-height: 0 !important;
+        margin: 0 0 0.55rem !important;
         color: var(--text-primary) !important;
-        font-size: 0.9rem !important;
+        font-size: 0.78rem !important;
         font-weight: 600 !important;
-        text-align: center !important;
-    }
-
-    [data-testid="stFileUploader"] section > label::before {
-        content: "↑";
-        color: var(--accent);
-        font-size: 1.35rem;
-        font-weight: 700;
-        line-height: 1;
-    }
-
-    [data-testid="stFileUploader"] section > label::after {
-        content: "200MB per file • JPG, PNG";
-        display: inline;
-        color: var(--text-muted);
-        font-size: 0.7rem;
-        font-weight: 400;
     }
 
     [data-testid="stFileUploader"] section > span {
@@ -163,6 +143,38 @@ st.markdown("""
     [data-testid="stFileUploader"] section > div {
         width: 100% !important;
         text-align: center !important;
+    }
+
+    [data-testid="stFileUploader"] section > div > div {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 0.35rem !important;
+        min-height: 5.2rem !important;
+        text-align: center !important;
+    }
+
+    [data-testid="stFileUploader"] section > div > div::before {
+        content: "↑";
+        color: var(--accent);
+        font-size: 1.35rem;
+        font-weight: 400;
+        line-height: 1;
+    }
+
+    [data-testid="stFileUploader"] section > div > div::after {
+        content: "Escolher uma imagem\A JPG ou PNG, até 200 MB";
+        white-space: pre;
+        color: var(--text-primary);
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.7;
+    }
+
+    [data-testid="stFileUploader"] section > div > div > span,
+    [data-testid="stFileUploader"] section > div > div > small {
+        display: none !important;
     }
 
     [data-testid="stFileUploader"] button p {
@@ -990,7 +1002,7 @@ estilo_combinacao = None
 
 if opcao_entrada == "Adicionar foto":
     foto_camera = st.sidebar.file_uploader(
-        "Escolher uma imagem",
+        "Envie uma foto",
         type=["jpg", "png", "jpeg"],
     )
     if foto_camera is not None:

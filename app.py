@@ -1094,7 +1094,7 @@ if deve_exibir_resultado:
 
     # ── Painel da peça de entrada (bloco HTML único) ──
     with col_input:
-        b64_input = pil_to_base64(imagem_entrada, max_width=500)
+        b64_input = pil_to_base64(imagem_processada, max_width=500)
         st.markdown(textwrap.dedent(f'''
             <div class="panel input-panel">
                 <p class="panel-title">Sua peça</p>

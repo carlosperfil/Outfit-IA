@@ -772,113 +772,6 @@ st.markdown("""
         }
 
         .hero {
-            display: none;
-        }
-
-        [data-testid="stSidebar"] {
-            width: min(94vw, 30rem);
-            padding: 0.75rem;
-        }
-
-        [data-testid="stSidebar"] > div:first-child {
-            padding: 0.5rem;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2 {
-            margin: 0 0 0.15rem;
-            font-size: 1.35rem;
-        }
-
-        [data-testid="stSidebar"] .stCaption {
-            margin-bottom: 0.75rem;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3 {
-            margin: 0.5rem 0 0.8rem;
-            padding-top: 0.75rem;
-            border-top: 1px solid var(--border);
-            font-size: 0.62rem;
-            letter-spacing: 0.16em;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stRadio"] > label,
-        [data-testid="stSidebar"] [data-testid="stSelectbox"] > label,
-        [data-testid="stSidebar"] [data-testid="stFileUploader"] label {
-            color: var(--text-secondary) !important;
-            font-size: 0.8rem !important;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {
-            gap: 0.4rem;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"] {
-            min-height: 2.4rem;
-            padding: 0.45rem 0.7rem;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            background: rgba(255,255,255,0.72);
-        }
-
-        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"][aria-checked="true"] {
-            border-color: rgba(184,107,75,0.45);
-            background: rgba(184,107,75,0.12);
-        }
-
-        [data-testid="stSidebar"] [data-testid="stFileUploader"] section {
-            min-height: 7rem;
-            padding: 1rem !important;
-            border-color: rgba(184,107,75,0.28) !important;
-            background: rgba(255,255,255,0.72) !important;
-        }
-
-        .empty-state {
-            position: relative;
-            min-height: 55vh;
-            padding: 3rem 1.25rem;
-            border-radius: var(--radius-md);
-            background: rgba(255,255,255,0.72);
-            box-shadow: 0 8px 24px rgba(36,34,34,0.08);
-        }
-
-        .empty-state::before {
-            content: "SEU LOOK";
-            position: absolute;
-            top: 1.25rem;
-            left: 1.25rem;
-            color: var(--text-muted);
-            font-size: 0.6rem;
-            font-weight: 700;
-            letter-spacing: 0.16em;
-        }
-
-        .empty-state-icon {
-            width: 3rem;
-            height: 3rem;
-            margin: 0 auto 1.2rem;
-            border-radius: 12px;
-            background: rgba(117,111,105,0.1);
-            color: transparent;
-        }
-
-        .empty-state-icon::after {
-            content: "";
-            display: block;
-            width: 100%;
-            height: 100%;
-            border: 1px solid rgba(117,111,105,0.12);
-            border-radius: inherit;
-        }
-
-        .empty-state .panel-title {
-            font-size: 1.05rem;
-        }
-
-        .empty-state .panel-subtitle {
-            font-size: 0.74rem;
-        }
-
-        .hero {
             padding: 2rem 1.25rem 1.75rem;
             margin: 0 0 1.25rem;
             border-radius: var(--radius-md);
@@ -940,6 +833,13 @@ st.markdown("""
             white-space: normal;
         }
 
+        [data-testid="stSidebar"] {
+            width: min(94vw, 30rem);
+        }
+
+        [data-testid="stSidebar"] [data-testid="stFileUploader"] section {
+            padding: 0.8rem;
+        }
     }
 
     @media (max-width: 480px) {
@@ -1202,7 +1102,6 @@ if imagem_entrada is not None:
 else:
     st.markdown("""
     <div class="empty-state">
-        <span class="empty-state-icon" aria-hidden="true"></span>
         <p class="panel-title">Pronto para encontrar seu look?</p>
         <p class="panel-subtitle">Escolha uma opção na barra lateral para começar a explorar combinações inteligentes.</p>
     </div>

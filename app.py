@@ -854,6 +854,10 @@ st.markdown("""
         display: none !important;
     }
 
+    [data-testid="InputInstructions"] {
+        display: none !important;
+    }
+
     [data-testid="stSidebar"] .stButton > button {
         width: 100%;
         border-color: var(--accent) !important;
@@ -1255,8 +1259,11 @@ if st.sidebar.button("Gerar combinações", use_container_width=True):
     st.session_state["gerar_combinacoes"] = True
 
 with st.sidebar.expander("Área administrativa"):
-    senha_admin = st.text_input("Senha", type="password", key="senha_admin")
-    if st.button("Acessar avaliações", key="acessar_avaliacoes"):
+    with st.form("formulario_admin"):
+        senha_admin = st.text_input("Senha", type="password", key="senha_admin")
+        acessar_avaliacoes = st.form_submit_button("Acessar avaliações")
+
+    if acessar_avaliacoes:
         if autenticar_admin(senha_admin):
             st.session_state["admin_autenticado"] = True
         else:

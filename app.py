@@ -208,6 +208,15 @@ st.markdown("""
         border-right: 1px solid var(--border);
     }
 
+    [data-testid="stSidebar"] > div:first-child {
+        margin: 0.75rem;
+        padding: 1.15rem;
+        border: 1px solid rgba(138,146,117,0.28);
+        border-radius: var(--radius-lg);
+        background: #f5f1eb;
+        box-shadow: 0 8px 24px rgba(36,34,34,0.08);
+    }
+
     [data-testid="stSidebar"]::before {
         content: "";
         position: absolute;
@@ -238,6 +247,10 @@ st.markdown("""
         letter-spacing: 0.18em;
         text-transform: uppercase;
         margin-top: 0.5rem;
+    }
+
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3 {
+        letter-spacing: 0.16em;
     }
 
     [data-testid="stSidebar"] hr {
@@ -626,6 +639,20 @@ st.markdown("""
         transform: translateY(-1px);
     }
 
+    [data-testid="stSidebar"] .stButton > button {
+        width: 100%;
+        border-color: var(--accent) !important;
+        background: var(--accent) !important;
+        color: #ffffff !important;
+        font-weight: 700;
+    }
+
+    [data-testid="stSidebar"] .stButton > button:hover {
+        background: var(--accent-3) !important;
+        border-color: var(--accent-3) !important;
+        color: #ffffff !important;
+    }
+
     /* ── Spinner ────────────────────────────────────── */
     .stSpinner > div {
         border-top-color: var(--accent) !important;
@@ -928,10 +955,7 @@ def descarregar_imagem_url(url):
     return None
 
 # --- PAINEL LATERAL (Filtros e Entrada) ---
-st.sidebar.markdown("## Outfit IA")
-st.sidebar.caption("Curadoria visual personalizada")
-st.sidebar.markdown("---")
-st.sidebar.markdown("### Configuração")
+st.sidebar.markdown("### CONFIGURAÇÃO")
 genero_selecionado = st.sidebar.selectbox("Coleção", ["Masculino", "Feminino"])
 
 opcao_entrada = st.sidebar.radio(
@@ -946,9 +970,10 @@ estilo_combinacao = None
 
 if opcao_entrada == "Adicionar foto":
     foto_camera = st.sidebar.file_uploader(
-        "Adicionar foto",
+        "Selecionar foto",
         type=["jpg", "png", "jpeg"],
     )
+    st.sidebar.caption("Limite 200MB por arquivo - JPG, PNG")
     if foto_camera is not None:
         imagem_entrada = Image.open(foto_camera).convert("RGB")
 
@@ -964,7 +989,8 @@ if opcao_entrada == "Exemplo do Catálogo":
     if img_raw:
         imagem_entrada = img_raw
         imagem_processada = imagem_entrada
-elif imagem_entrada is not None:
+
+if imagem_entrada is not None and opcao_entrada == "Adicionar foto":
     categoria_entrada = st.sidebar.radio(
         "Qual peça você deseja combinar?",
         ["Parte de Cima", "Parte de Baixo"],
@@ -977,8 +1003,25 @@ elif imagem_entrada is not None:
     )
     imagem_processada = recortar_peca(imagem_entrada, categoria_entrada)
 
+entrada_assinatura = (
+    opcao_entrada,
+    getattr(locals().get("foto_camera"), "file_id", None),
+    getattr(locals().get("foto_camera"), "name", None),
+)
+if st.session_state.get("entrada_assinatura") != entrada_assinatura:
+    st.session_state["entrada_assinatura"] = entrada_assinatura
+    st.session_state["gerar_combinacoes"] = False
+
+if st.sidebar.button("Gerar combinações", use_container_width=True):
+    st.session_state["gerar_combinacoes"] = True
+
+deve_exibir_resultado = (
+    imagem_entrada is not None
+    and st.session_state.get("gerar_combinacoes", False)
+)
+
 # --- ÁREA PRINCIPAL DA APLICAÇÃO ---
-if imagem_entrada is not None:
+if deve_exibir_resultado:
     st.markdown('<p class="workspace-label">Sua seleção</p>', unsafe_allow_html=True)
     col_input, col_recom = st.columns([1, 2])
 

@@ -540,6 +540,10 @@ st.markdown("""
         border-color: var(--border-glow);
     }
 
+    .recommendation-panel {
+        margin-bottom: 1.25rem;
+    }
+
     .recommendation-card h3 {
         display: inline-flex;
         align-items: center;
@@ -1184,7 +1188,7 @@ if deve_exibir_resultado:
                 else ''
             )
             st.markdown(
-                f'<div class="panel">'
+                f'<div class="panel recommendation-panel">'
                 f'<p class="panel-title">Look recomendado</p>'
                 f'<p class="panel-subtitle">Combinações selecionadas para você</p>'
                 f'<span class="status-badge">Categoria: {cat_detetada}</span>'

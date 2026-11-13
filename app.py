@@ -767,6 +767,11 @@ st.markdown("""
         box-shadow: 0 8px 24px rgba(0,0,0,0.3);
     }
 
+    .panel-img {
+        height: auto;
+        object-fit: contain;
+    }
+
     .card-img {
         border-radius: var(--radius-sm);
         margin: 0.8rem 0;
@@ -1089,7 +1094,7 @@ if deve_exibir_resultado:
 
     # ── Painel da peça de entrada (bloco HTML único) ──
     with col_input:
-        b64_input = pil_to_base64(imagem_processada, max_width=500)
+        b64_input = pil_to_base64(imagem_entrada, max_width=500)
         st.markdown(textwrap.dedent(f'''
             <div class="panel input-panel">
                 <p class="panel-title">Sua peça</p>

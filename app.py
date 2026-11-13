@@ -86,21 +86,21 @@ st.markdown("""
 
     /* ── Design Tokens ─────────────────────────────── */
     :root {
-        --bg-deep:    #0c0a1a;
-        --bg-card:    rgba(22, 18, 48, 0.65);
-        --bg-glass:   rgba(255, 255, 255, 0.04);
-        --border:     rgba(168, 130, 255, 0.12);
-        --border-glow:rgba(168, 130, 255, 0.30);
-        --text-primary:   #f0eef8;
-        --text-secondary: #9890b8;
-        --text-muted:     #6e6592;
-        --accent:     #a78bfa;
-        --accent-2:   #818cf8;
-        --accent-3:   #c084fc;
-        --gradient-hero: linear-gradient(135deg, #1e1148 0%, #0f172a 40%, #0c0a1a 100%);
-        --gradient-accent: linear-gradient(135deg, #a78bfa, #818cf8, #c084fc);
-        --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.35);
-        --shadow-glow: 0 0 40px rgba(167, 139, 250, 0.08);
+        --bg-deep:    #f5f1eb;
+        --bg-card:    rgba(255, 255, 255, 0.88);
+        --bg-glass:   rgba(255, 255, 255, 0.72);
+        --border:     rgba(117, 111, 105, 0.2);
+        --border-glow:rgba(184, 107, 75, 0.45);
+        --text-primary:   #242222;
+        --text-secondary: #756f69;
+        --text-muted:     #756f69;
+        --accent:     #b86b4b;
+        --accent-2:   #8a9275;
+        --accent-3:   #9b5539;
+        --gradient-hero: linear-gradient(135deg, #fffaf5 0%, #f5f1eb 52%, #e8eee1 100%);
+        --gradient-accent: linear-gradient(135deg, #b86b4b, #9b5539, #8a9275);
+        --shadow-card: 0 8px 32px rgba(36, 34, 34, 0.12);
+        --shadow-glow: 0 0 40px rgba(184, 107, 75, 0.12);
         --radius-lg: 20px;
         --radius-md: 14px;
         --radius-sm: 10px;
@@ -178,7 +178,7 @@ st.markdown("""
     }
 
     [data-testid="stHeader"] {
-        background: rgba(12, 10, 26, 0.85);
+        background: rgba(245, 241, 235, 0.9);
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);
         border-bottom: 1px solid var(--border);
@@ -204,7 +204,7 @@ st.markdown("""
 
     /* ── Sidebar ────────────────────────────────────── */
     [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #14112a 0%, #0e0b20 100%);
+        background: linear-gradient(180deg, #fffaf5 0%, #f5f1eb 100%);
         border-right: 1px solid var(--border);
     }
 
@@ -213,7 +213,7 @@ st.markdown("""
         position: absolute;
         top: 0; left: 0; right: 0;
         height: 120px;
-        background: linear-gradient(180deg, rgba(167,139,250,0.08), transparent);
+        background: linear-gradient(180deg, rgba(184,107,75,0.1), transparent);
         pointer-events: none;
     }
 
@@ -246,7 +246,7 @@ st.markdown("""
     }
 
     [data-testid="stSidebar"] [data-baseweb="select"] > div {
-        background: rgba(255,255,255,0.04) !important;
+        background: rgba(255,255,255,0.78) !important;
         border: 1px solid var(--border) !important;
         border-radius: var(--radius-sm) !important;
         transition: border-color 0.2s ease;
@@ -285,7 +285,7 @@ st.markdown("""
         width: 500px;
         height: 500px;
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(167,139,250,0.12) 0%, transparent 70%);
+        background: radial-gradient(circle, rgba(184,107,75,0.14) 0%, transparent 70%);
         pointer-events: none;
         animation: float-orb 8s ease-in-out infinite alternate;
     }
@@ -298,7 +298,7 @@ st.markdown("""
         width: 350px;
         height: 350px;
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(192,132,252,0.08) 0%, transparent 70%);
+        background: radial-gradient(circle, rgba(138,146,117,0.12) 0%, transparent 70%);
         pointer-events: none;
         animation: float-orb 10s ease-in-out 2s infinite alternate-reverse;
     }
@@ -312,8 +312,8 @@ st.markdown("""
         position: absolute;
         inset: 0;
         background-image:
-            linear-gradient(rgba(167,139,250,0.04) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(167,139,250,0.04) 1px, transparent 1px);
+            linear-gradient(rgba(184,107,75,0.08) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(184,107,75,0.08) 1px, transparent 1px);
         background-size: 44px 44px;
         pointer-events: none;
         mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, black, transparent);
@@ -328,9 +328,9 @@ st.markdown("""
         gap: 0.5rem;
         margin: 0 0 1.2rem;
         padding: 0.4rem 0.9rem;
-        border: 1px solid rgba(167,139,250,0.25);
+        border: 1px solid rgba(184,107,75,0.3);
         border-radius: 50px;
-        background: rgba(167,139,250,0.08);
+        background: rgba(184,107,75,0.1);
         color: var(--accent);
         font-size: 0.7rem;
         font-weight: 700;
@@ -362,7 +362,7 @@ st.markdown("""
         font-weight: 850;
         line-height: 1.0;
         letter-spacing: -0.055em;
-        color: #ffffff;
+        color: var(--text-primary);
     }
 
     .hero h1 .gradient-text {
@@ -390,7 +390,7 @@ st.markdown("""
         gap: 2rem;
         margin-top: 2rem;
         padding-top: 1.6rem;
-        border-top: 1px solid rgba(167,139,250,0.12);
+        border-top: 1px solid rgba(184,107,75,0.18);
     }
 
     .hero-stat {
@@ -476,7 +476,7 @@ st.markdown("""
         padding: 1.25rem;
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
-        background: rgba(22, 18, 48, 0.5);
+        background: rgba(255, 255, 255, 0.72);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
@@ -503,8 +503,8 @@ st.markdown("""
         letter-spacing: 0.14em;
         text-transform: uppercase;
         color: var(--accent);
-        background: rgba(167,139,250,0.1);
-        border: 1px solid rgba(167,139,250,0.15);
+        background: rgba(184,107,75,0.1);
+        border: 1px solid rgba(184,107,75,0.18);
     }
 
     .recommendation-card strong {
@@ -534,9 +534,9 @@ st.markdown("""
         font-size: 0.7rem;
         font-weight: 700;
         letter-spacing: 0.02em;
-        background: rgba(167,139,250,0.1);
+        background: rgba(184,107,75,0.1);
         color: var(--accent);
-        border: 1px solid rgba(167,139,250,0.18);
+        border: 1px solid rgba(184,107,75,0.22);
     }
 
     .metric::before {
@@ -553,15 +553,15 @@ st.markdown("""
         z-index: 1;
         isolation: isolate;
         padding: 14px !important;
-        border: 2px dashed rgba(167,139,250,0.25) !important;
+        border: 2px dashed rgba(184,107,75,0.3) !important;
         border-radius: var(--radius-md) !important;
-        background: rgba(167,139,250,0.03) !important;
+        background: rgba(184,107,75,0.04) !important;
         transition: border-color 0.3s ease, background 0.3s ease;
     }
 
     [data-testid="stFileUploader"] section:hover {
-        border-color: rgba(167,139,250,0.45) !important;
-        background: rgba(167,139,250,0.06) !important;
+        border-color: rgba(184,107,75,0.55) !important;
+        background: rgba(184,107,75,0.08) !important;
     }
 
     /* ── Images ─────────────────────────────────────── */
@@ -578,8 +578,8 @@ st.markdown("""
     /* ── Alert (Success) ────────────────────────────── */
     .stAlert {
         border-radius: var(--radius-sm) !important;
-        border: 1px solid rgba(167,139,250,0.18) !important;
-        background: rgba(167,139,250,0.06) !important;
+        border: 1px solid rgba(184,107,75,0.22) !important;
+        background: rgba(184,107,75,0.08) !important;
     }
 
     /* ── Links ──────────────────────────────────────── */
@@ -613,16 +613,16 @@ st.markdown("""
     .stButton > button {
         border-radius: var(--radius-sm) !important;
         border: 1px solid var(--accent) !important;
-        background: rgba(167,139,250,0.08) !important;
+        background: rgba(184,107,75,0.1) !important;
         color: var(--accent) !important;
         font-weight: 650;
         transition: all 250ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .stButton > button:hover {
-        background: rgba(167,139,250,0.18) !important;
+        background: rgba(184,107,75,0.2) !important;
         border-color: var(--accent-3) !important;
-        box-shadow: 0 0 24px rgba(167,139,250,0.15);
+        box-shadow: 0 0 24px rgba(184,107,75,0.18);
         transform: translateY(-1px);
     }
 
@@ -674,11 +674,11 @@ st.markdown("""
         background: transparent;
     }
     ::-webkit-scrollbar-thumb {
-        background: rgba(167,139,250,0.18);
+        background: rgba(184,107,75,0.2);
         border-radius: 3px;
     }
     ::-webkit-scrollbar-thumb:hover {
-        background: rgba(167,139,250,0.35);
+        background: rgba(184,107,75,0.4);
     }
 
     /* ── Embedded Images (base64) ─────────────────────── */
@@ -710,8 +710,8 @@ st.markdown("""
         margin-top: 0.6rem;
         padding: 0.5rem 1rem;
         border-radius: 8px;
-        background: rgba(167,139,250,0.08);
-        border: 1px solid rgba(167,139,250,0.18);
+        background: rgba(184,107,75,0.1);
+        border: 1px solid rgba(184,107,75,0.22);
         color: var(--accent) !important;
         font-size: 0.78rem;
         font-weight: 600;
@@ -720,7 +720,7 @@ st.markdown("""
     }
 
     .product-link:hover {
-        background: rgba(167,139,250,0.18);
+        background: rgba(184,107,75,0.2);
         border-color: var(--accent);
         transform: translateX(3px);
         color: var(--accent-3) !important;
@@ -736,17 +736,17 @@ st.markdown("""
         font-size: 0.76rem;
         font-weight: 600;
         margin-bottom: 1rem;
-        background: rgba(74,222,128,0.08);
-        border: 1px solid rgba(74,222,128,0.2);
-        color: #4ade80;
+        background: rgba(138,146,117,0.12);
+        border: 1px solid rgba(138,146,117,0.3);
+        color: #68704f;
     }
 
     .status-badge::before {
         content: "";
         width: 7px; height: 7px;
         border-radius: 50%;
-        background: #4ade80;
-        box-shadow: 0 0 6px #4ade80;
+        background: #8a9275;
+        box-shadow: 0 0 6px rgba(138,146,117,0.65);
     }
 
     /* ── Mobile-only layout ─────────────────────────── */

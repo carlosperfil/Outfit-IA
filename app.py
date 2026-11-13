@@ -9,6 +9,7 @@ import textwrap
 import unicodedata
 from pathlib import Path
 from PIL import Image
+from rembg import new_session, remove
 from transformers import CLIPProcessor, CLIPModel
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -48,6 +49,28 @@ def recortar_peca(img, categoria=None):
     return img.crop((0, top, w, bottom))
 
 
+@st.cache_resource
+def carregar_segmentador():
+    return new_session("u2net")
+
+
+def recortar_peca_inteligente(img, categoria=None):
+    """Remove o fundo e recorta a peça antes da análise do CLIP."""
+    try:
+        imagem_sem_fundo = remove(img, session=carregar_segmentador())
+        caixa = imagem_sem_fundo.getbbox()
+        if caixa is None:
+            raise ValueError("não foi possível identificar a área da peça")
+        imagem_recortada = imagem_sem_fundo.crop(caixa).convert("RGB")
+        return recortar_peca(imagem_recortada, categoria)
+    except (OSError, RuntimeError, ValueError) as exc:
+        st.warning(
+            f"Não foi possível aplicar o recorte inteligente ({exc}). "
+            "A análise continuará com o recorte padrão."
+        )
+        return recortar_peca(img, categoria)
+
+
 PALETAS_ESTILO = {
     "Combinação Segura": {
         "padrao": ["branco", "cinza", "off white", "preto"],
@@ -79,6 +102,54 @@ def filtrar_por_paleta(df, cores):
     return df[cores_normalizadas.apply(
         lambda cor: any(termo in cor for termo in cores)
     )]
+
+
+def normalizar_scores(serie):
+    """Normaliza scores de uma categoria para o intervalo entre 0 e 1."""
+    minimo = serie.min()
+    maximo = serie.max()
+    if maximo == minimo:
+        return pd.Series(1.0, index=serie.index)
+    return (serie - minimo) / (maximo - minimo)
+
+
+def score_cor(cor_produto, cores_alvo):
+    """Pontua a presença da cor do produto na paleta escolhida."""
+    cor_normalizada = normalizar_cor(cor_produto)
+    return float(any(normalizar_cor(termo) in cor_normalizada for termo in cores_alvo))
+
+
+def score_estilo(cor_produto, estilo):
+    """Pontua cores neutras para combinações seguras e contrastantes para ousadas."""
+    cor_normalizada = normalizar_cor(cor_produto)
+    neutras = ("preto", "branco", "cinza", "bege", "off white", "marrom")
+    contrastantes = ("laranja", "vinho", "verde", "azul", "vermelho", "roxo")
+    termos = neutras if estilo == "Combinação Segura" else contrastantes
+    return 1.0 if any(termo in cor_normalizada for termo in termos) else 0.4
+
+
+def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas):
+    """Combina CLIP, cor e estilo e evita repetir cores já escolhidas."""
+    candidatos = df_cat.copy()
+    candidatos["score_visual"] = normalizar_scores(candidatos["score"])
+    candidatos["score_cor"] = candidatos["color"].apply(
+        lambda cor: score_cor(cor, cores_alvo)
+    )
+    candidatos["score_estilo"] = candidatos["color"].apply(
+        lambda cor: score_estilo(cor, estilo)
+    )
+    candidatos["score_final"] = (
+        candidatos["score_visual"] * 0.60
+        + candidatos["score_cor"] * 0.25
+        + candidatos["score_estilo"] * 0.15
+    )
+    candidatos["score_diversidade"] = candidatos.apply(
+        lambda row: row["score_final"] - (
+            0.12 if normalizar_cor(row["color"]) in cores_usadas else 0
+        ),
+        axis=1,
+    )
+    return candidatos.sort_values("score_diversidade", ascending=False).iloc[0]
 
 st.markdown("""
 <style>
@@ -1068,7 +1139,7 @@ if imagem_entrada is not None and opcao_entrada == "Adicionar foto":
         ["Combinação Segura", "Combinação Ousada"],
         key="estilo_combinacao",
     )
-    imagem_processada = recortar_peca(imagem_entrada, categoria_entrada)
+    imagem_processada = recortar_peca_inteligente(imagem_entrada, categoria_entrada)
 
 entrada_assinatura = (
     opcao_entrada,
@@ -1151,20 +1222,22 @@ if deve_exibir_resultado:
                 cats_complementares.append('Tênis')
 
             cards = []
+            cores_usadas = set()
             for cat_comp in cats_complementares:
                 if cat_comp == 'Tênis':
                     df_cat = df_filtrado[df_filtrado['subcategoria'] == cat_comp]
                 else:
                     df_cat = df_filtrado[df_filtrado['categoria_macro'] == cat_comp]
 
-                if cores_alvo:
-                    df_cat_filtrado = filtrar_por_paleta(df_cat, cores_alvo)
-                    if not df_cat_filtrado.empty:
-                        df_cat = df_cat_filtrado
-
                 if df_cat.empty:
                     continue
-                melhor_item = df_cat.sort_values(by='score', ascending=False).iloc[0]
+                melhor_item = selecionar_item_diverso(
+                    df_cat,
+                    cores_alvo,
+                    estilo_combinacao,
+                    cores_usadas,
+                )
+                cores_usadas.add(normalizar_cor(melhor_item["color"]))
 
                 # As imagens do catálogo já são recortes individuais das peças.
                 img_sug = descarregar_imagem_url(melhor_item['image'])
@@ -1182,7 +1255,7 @@ if deve_exibir_resultado:
                         <h3>{cat_comp}</h3>
                         <strong>{melhor_item['title']}</strong>
                         <p class="item-meta">{preco_texto}  |  {melhor_item['color']}</p>
-                        <span class="metric">Afinidade {melhor_item['score']:.2%}</span>
+                        <span class="metric">Compatibilidade {melhor_item['score_diversidade']:.0%}</span>
                         {img_tag}
                         <br/>
                         <a href="{melhor_item['item_page_link']}" target="_blank" class="product-link">Ver na loja</a>

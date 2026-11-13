@@ -2,6 +2,7 @@ pandas
 numpy
 requests
 Pillow
+rembg[cpu]
 torch
 transformers
 streamlit

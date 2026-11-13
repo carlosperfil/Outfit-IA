@@ -19,6 +19,11 @@ Também é possível escolher entre `Combinação Segura`, com cores neutras, e
 `Combinação Ousada`, com cores de maior contraste. A paleta é aplicada ao
 catálogo antes da escolha visual do CLIP.
 
+Para melhorar as recomendações, a aplicação remove o fundo da foto e recorta
+a peça antes da análise. A seleção final combina 60% de similaridade visual
+do CLIP, 25% de compatibilidade de cor e 15% de compatibilidade de estilo,
+com uma penalização para evitar repetir cores entre as peças sugeridas.
+
 ## Execução
 
 A partir da raiz do projeto:

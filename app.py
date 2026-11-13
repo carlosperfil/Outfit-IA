@@ -834,7 +834,26 @@ st.markdown("""
         }
 
         [data-testid="stSidebar"] {
-            width: min(88vw, 22rem);
+            width: min(94vw, 30rem);
+        }
+
+        [data-testid="stSidebar"] [data-testid="stCameraInput"] {
+            width: 100%;
+        }
+
+        [data-testid="stSidebar"] [data-testid="stCameraInput"] video,
+        [data-testid="stSidebar"] [data-testid="stCameraInput"] img {
+            width: 100% !important;
+            min-height: 16rem;
+            max-height: 70vh;
+            object-fit: cover;
+            border-radius: var(--radius-md);
+        }
+
+        [data-testid="stSidebar"] [data-testid="stCameraInput"] button {
+            min-height: 3rem;
+            width: 100%;
+            font-size: 1rem;
         }
 
         [data-testid="stSidebar"] [data-testid="stFileUploader"] section {

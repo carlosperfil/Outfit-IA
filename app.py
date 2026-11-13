@@ -946,7 +946,7 @@ estilo_combinacao = None
 
 if opcao_entrada == "Tirar ou escolher foto":
     foto_camera = st.sidebar.file_uploader(
-        "Tire uma foto em tela cheia ou escolha uma imagem:",
+        "Tirar ou escolher foto",
         type=["jpg", "png", "jpeg"],
     )
     if foto_camera is not None:

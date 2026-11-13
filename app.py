@@ -6,6 +6,7 @@ import requests
 import io
 import base64
 import textwrap
+import unicodedata
 from pathlib import Path
 from PIL import Image
 from transformers import CLIPProcessor, CLIPModel
@@ -34,23 +35,50 @@ def pil_to_base64(img, max_width=480):
 
 
 def recortar_peca(img, categoria=None):
-    """Recorta a imagem para focar na peça de roupa, removendo cabeça/pés.
-
-    - Parte de Cima: foca no torso superior (15%-60% da altura)
-    - Parte de Baixo: foca na parte inferior (40%-85% da altura)
-    - Casacos/outros: foca no centro (10%-75% da altura)
-    """
+    """Recorta a região da peça escolhida para ser usada pelo CLIP."""
     w, h = img.size
-    margin_x = int(w * 0.08)
 
     if categoria == 'Parte de Cima':
-        top, bottom = int(h * 0.12), int(h * 0.58)
+        top, bottom = 0, int(h * 0.55)
     elif categoria == 'Parte de Baixo':
-        top, bottom = int(h * 0.38), int(h * 0.88)
+        top, bottom = int(h * 0.45), h
     else:
-        top, bottom = int(h * 0.10), int(h * 0.78)
+        return img
 
-    return img.crop((margin_x, top, w - margin_x, bottom))
+    return img.crop((0, top, w, bottom))
+
+
+PALETAS_ESTILO = {
+    "Combinação Segura": {
+        "padrao": ["branco", "cinza", "off white", "preto"],
+        "azul": ["branco", "cinza", "off white", "bege claro"],
+    },
+    "Combinação Ousada": {
+        "padrao": ["bege", "marrom", "laranja", "verde militar", "vinho"],
+        "azul": ["bege", "marrom", "laranja", "verde militar", "vinho"],
+    },
+}
+
+
+def normalizar_cor(cor):
+    """Normaliza nomes de cores para comparação com os dados do catálogo."""
+    texto = unicodedata.normalize("NFKD", str(cor))
+    return "".join(char for char in texto if not unicodedata.combining(char)).lower()
+
+
+def cores_compativeis(cor_referencia, estilo):
+    """Retorna termos de cor do catálogo compatíveis com o estilo escolhido."""
+    cor_normalizada = normalizar_cor(cor_referencia)
+    paleta = PALETAS_ESTILO[estilo]
+    return paleta["azul"] if "azul" in cor_normalizada else paleta["padrao"]
+
+
+def filtrar_por_paleta(df, cores):
+    """Filtra produtos cuja cor contém um dos termos da paleta."""
+    cores_normalizadas = df["color"].map(normalizar_cor)
+    return df[cores_normalizadas.apply(
+        lambda cor: any(termo in cor for termo in cores)
+    )]
 
 st.markdown("""
 <style>
@@ -715,6 +743,108 @@ st.markdown("""
         box-shadow: 0 0 6px #4ade80;
     }
 
+    /* ── Mobile-only layout ─────────────────────────── */
+    @media (max-width: 768px) {
+        [data-testid="stMainBlockContainer"] .block-container,
+        .block-container {
+            width: 100%;
+            max-width: 100%;
+            padding: 1rem 0.85rem 2rem;
+        }
+
+        .hero {
+            padding: 2rem 1.25rem 1.75rem;
+            margin: 0 0 1.25rem;
+            border-radius: var(--radius-md);
+        }
+
+        .hero h1 {
+            font-size: clamp(2.1rem, 11vw, 3.2rem);
+        }
+
+        .hero p.hero-desc {
+            margin-top: 1rem;
+            font-size: 0.92rem;
+            line-height: 1.55;
+        }
+
+        .hero-stats {
+            flex-wrap: wrap;
+            gap: 1rem 1.5rem;
+            margin-top: 1.4rem;
+            padding-top: 1.1rem;
+        }
+
+        .hero-stat-value {
+            font-size: 1.15rem;
+        }
+
+        .hero-stat-label {
+            font-size: 0.66rem;
+        }
+
+        .panel {
+            padding: 1.15rem;
+            border-radius: var(--radius-md);
+        }
+
+        .panel-title {
+            font-size: 1.15rem;
+        }
+
+        .panel-subtitle {
+            margin-bottom: 1rem;
+            font-size: 0.82rem;
+        }
+
+        .recommendation-card {
+            padding: 1rem;
+        }
+
+        .recommendation-card .card-img {
+            max-height: 22rem;
+            object-fit: contain;
+        }
+
+        .status-badge {
+            max-width: 100%;
+            margin-right: 0.35rem;
+            padding: 0.4rem 0.7rem;
+            font-size: 0.68rem;
+            white-space: normal;
+        }
+
+        [data-testid="stSidebar"] {
+            width: min(88vw, 22rem);
+        }
+
+        [data-testid="stSidebar"] [data-testid="stFileUploader"] section {
+            padding: 0.8rem;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .hero-kicker {
+            max-width: 100%;
+            font-size: 0.58rem;
+            letter-spacing: 0.1em;
+        }
+
+        .workspace-label {
+            margin-bottom: 0.8rem;
+        }
+
+        .panel-img {
+            max-height: 20rem;
+            object-fit: contain;
+        }
+
+        .product-link {
+            width: 100%;
+            justify-content: center;
+        }
+    }
+
     footer { visibility: hidden; }
 </style>
 """, unsafe_allow_html=True)
@@ -785,16 +915,28 @@ st.sidebar.markdown("---")
 st.sidebar.markdown("### Configuração")
 genero_selecionado = st.sidebar.selectbox("Coleção", ["Masculino", "Feminino"])
 
-opcao_entrada = st.sidebar.radio("Fonte da peça", ["Upload de Foto", "Exemplo do Catálogo"])
+opcao_entrada = st.sidebar.radio(
+    "Fonte da peça",
+    ["Tirar foto", "Upload de Foto", "Exemplo do Catálogo"],
+)
 
 imagem_entrada = None
 categoria_entrada = None
+imagem_processada = None
+estilo_combinacao = None
 
-if opcao_entrada == "Upload de Foto":
+if opcao_entrada == "Tirar foto":
+    foto_camera = st.sidebar.camera_input(
+        "Tire uma foto mostrando a camisa e o short:"
+    )
+    if foto_camera is not None:
+        imagem_entrada = Image.open(foto_camera).convert("RGB")
+elif opcao_entrada == "Upload de Foto":
     ficheiro_enviado = st.sidebar.file_uploader("Envie a foto de uma peça de roupa:", type=["jpg", "png", "jpeg"])
     if ficheiro_enviado is not None:
         imagem_entrada = Image.open(ficheiro_enviado).convert("RGB")
-else:
+
+if opcao_entrada == "Exemplo do Catálogo":
     # Sorteia/Seleciona um item de exemplo do catálogo
     items_genero = df_catalogo[df_catalogo['genero'] == genero_selecionado]
     item_escolhido_nome = st.sidebar.selectbox("Selecione um produto de teste:", items_genero['title'].unique())
@@ -805,6 +947,19 @@ else:
     img_raw = descarregar_imagem_url(item_row['image'])
     if img_raw:
         imagem_entrada = img_raw
+        imagem_processada = imagem_entrada
+elif imagem_entrada is not None:
+    categoria_entrada = st.sidebar.radio(
+        "Qual peça você deseja combinar?",
+        ["Parte de Cima", "Parte de Baixo"],
+        key="peca_foco",
+    )
+    estilo_combinacao = st.sidebar.radio(
+        "Qual estilo de combinação você prefere?",
+        ["Combinação Segura", "Combinação Ousada"],
+        key="estilo_combinacao",
+    )
+    imagem_processada = recortar_peca(imagem_entrada, categoria_entrada)
 
 # --- ÁREA PRINCIPAL DA APLICAÇÃO ---
 if imagem_entrada is not None:
@@ -813,7 +968,7 @@ if imagem_entrada is not None:
 
     # ── Painel da peça de entrada (bloco HTML único) ──
     with col_input:
-        b64_input = pil_to_base64(imagem_entrada, max_width=500)
+        b64_input = pil_to_base64(imagem_processada, max_width=500)
         st.markdown(textwrap.dedent(f'''
             <div class="panel">
                 <p class="panel-title">Sua peça</p>
@@ -826,7 +981,7 @@ if imagem_entrada is not None:
     with col_recom:
         with st.spinner("Calculando similaridade vetorial e compondo o look..."):
             # Lógica de Recomendação
-            vetor_query = extrair_embedding(imagem_entrada)
+            vetor_query = extrair_embedding(imagem_processada)
             scores = np.dot(embeddings_catalogo, vetor_query)
 
             df_temp = df_catalogo.copy()
@@ -834,8 +989,27 @@ if imagem_entrada is not None:
             df_filtrado = df_temp[df_temp['genero'] == genero_selecionado]
 
             # Identificar a categoria do produto enviado
-            idx_top = df_filtrado['score'].idxmax()
-            cat_detetada = df_filtrado.loc[idx_top, 'categoria_macro']
+            if categoria_entrada:
+                cat_detetada = categoria_entrada
+                df_referencia = df_filtrado[
+                    df_filtrado['categoria_macro'] == cat_detetada
+                ]
+            else:
+                idx_top = df_filtrado['score'].idxmax()
+                cat_detetada = df_filtrado.loc[idx_top, 'categoria_macro']
+                df_referencia = df_filtrado
+
+            referencia = df_referencia.sort_values(
+                by='score', ascending=False
+            ).iloc[0] if not df_referencia.empty else df_filtrado.sort_values(
+                by='score', ascending=False
+            ).iloc[0]
+            cor_referencia = referencia['color']
+            cores_alvo = (
+                cores_compativeis(cor_referencia, estilo_combinacao)
+                if estilo_combinacao
+                else []
+            )
 
             # Definir categorias complementares
             if cat_detetada == 'Parte de Cima':
@@ -856,6 +1030,12 @@ if imagem_entrada is not None:
                     df_cat = df_filtrado[df_filtrado['subcategoria'] == cat_comp]
                 else:
                     df_cat = df_filtrado[df_filtrado['categoria_macro'] == cat_comp]
+
+                if cores_alvo:
+                    df_cat_filtrado = filtrar_por_paleta(df_cat, cores_alvo)
+                    if not df_cat_filtrado.empty:
+                        df_cat = df_cat_filtrado
+
                 if df_cat.empty:
                     continue
                 melhor_item = df_cat.sort_values(by='score', ascending=False).iloc[0]
@@ -884,11 +1064,18 @@ if imagem_entrada is not None:
                     ).strip()
                 )
 
+            badges_estilo = (
+                f'<span class="status-badge">Estilo: {estilo_combinacao}</span>'
+                f'<span class="status-badge">Referência: {cor_referencia}</span>'
+                if estilo_combinacao
+                else ''
+            )
             st.markdown(
                 f'<div class="panel">'
                 f'<p class="panel-title">Look recomendado</p>'
                 f'<p class="panel-subtitle">Combinações selecionadas para você</p>'
                 f'<span class="status-badge">Categoria: {cat_detetada}</span>'
+                f'{badges_estilo}'
                 f'</div>',
                 unsafe_allow_html=True,
             )

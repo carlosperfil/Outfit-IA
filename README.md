@@ -11,6 +11,13 @@ Aplicação de recomendação de looks baseada em embeddings visuais do modelo C
 - `src/03_mecanismo_recomendacao.py`: executa um teste de recomendação.
 - `app.py`: interface Streamlit.
 
+Na interface, a fonte `Tirar foto` permite capturar um look com camisa e short.
+Após a captura, selecione a peça de foco; somente a metade correspondente será
+enviada ao CLIP. O mesmo fluxo de seleção está disponível para fotos enviadas.
+Também é possível escolher entre `Combinação Segura`, com cores neutras, e
+`Combinação Ousada`, com cores de maior contraste. A paleta é aplicada ao
+catálogo antes da escolha visual do CLIP.
+
 ## Execução
 
 A partir da raiz do projeto:
@@ -21,3 +28,23 @@ python .\src\02_vetorizar_catalogo.py
 python .\src\03_mecanismo_recomendacao.py
 python -m streamlit run .\app.py
 ```
+
+### Acesso pelo smartphone na mesma rede Wi-Fi
+
+Para testar a aplicação em celulares conectados à mesma rede do computador,
+inicie o Streamlit aceitando conexões externas:
+
+```powershell
+python -m streamlit run .\app.py --server.address 0.0.0.0
+```
+
+Descubra o endereço IPv4 do computador com `ipconfig` e abra no celular:
+
+```text
+http://ENDERECO-IP-DO-COMPUTADOR:8501
+```
+
+Exemplo: `http://192.168.0.15:8501`.
+
+No primeiro acesso, permita o Python no Firewall do Windows para redes
+privadas. O computador e o smartphone precisam estar conectados à mesma rede.

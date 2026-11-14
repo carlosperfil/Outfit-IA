@@ -19,10 +19,9 @@ Também é possível escolher entre `Combinação Segura`, com cores neutras, e
 `Combinação Ousada`, com cores de maior contraste. A paleta é aplicada ao
 catálogo antes da escolha visual do CLIP.
 
-Para melhorar as recomendações, a aplicação remove o fundo da foto e recorta
-a peça antes da análise. A seleção final combina 60% de similaridade visual
-do CLIP, 25% de compatibilidade de cor e 15% de compatibilidade de estilo,
-com uma penalização para evitar repetir cores entre as peças sugeridas.
+Para aprimorar as recomendações, a aplicação remove o fundo da foto (rembg / U2-Net) e recorta a peça antes da análise. Em seguida, aplica **Fusão Multimodal (Composed Image Retrieval)** combinando o embedding da imagem (75%) com o embedding textual da intenção de estilo selecionada (25%) no espaço latente de 512D do CLIP.
+
+A seleção final combina 60% de similaridade multimodal do CLIP, 25% de compatibilidade de cor e 15% de compatibilidade de estilo, com penalização (-12%) para evitar repetição cromática entre as peças sugeridas. Além disso, cada card de categoria disponibiliza um botão `Ver alternativa` que permite navegar ciclicamente pelo Top-5 de melhores peças ranqueadas pela IA.
 
 Após visualizar o resultado, o usuário pode dar uma nota de 1 a 5 estrelas e
 deixar um comentário opcional. As avaliações são armazenadas localmente em

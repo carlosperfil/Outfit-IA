@@ -1302,6 +1302,36 @@ def extrair_embedding(imagem_pil):
         features = features / features.norm(p=2, dim=-1, keepdim=True)
         return features.cpu().numpy().flatten()
 
+
+PROMPTS_ESTILO = {
+    "Combinação Segura": "classic minimalist timeless clothing piece in clean neutral colors like white, black, gray, beige or navy, elegant subtle aesthetic",
+    "Combinação Ousada": "modern fashion contrast clothing piece with stylish distinctive colors and textures, bold trendy aesthetic",
+}
+
+
+@st.cache_data
+def extrair_embedding_texto(texto):
+    """Gera o embedding textual normalizado (L2) usando o text encoder do CLIP."""
+    inputs = processor(text=[texto], return_tensors="pt", padding=True).to(device)
+    with torch.no_grad():
+        features = model.get_text_features(**inputs)
+        if not isinstance(features, torch.Tensor):
+            features = features.pooler_output
+        features = features / features.norm(p=2, dim=-1, keepdim=True)
+        return features.cpu().numpy().flatten()
+
+
+def fundir_embeddings(vetor_img, vetor_txt, peso_img=0.75):
+    """
+    Combina os embeddings de imagem e texto no mesmo espaço latente (Composed Image Retrieval),
+    re-normalizando L2 o vetor resultante.
+    """
+    vetor_fuso = (peso_img * vetor_img) + ((1.0 - peso_img) * vetor_txt)
+    norma = np.linalg.norm(vetor_fuso)
+    if norma > 0:
+        vetor_fuso = vetor_fuso / norma
+    return vetor_fuso
+
 def descarregar_imagem_url(url):
     try:
         res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=5)
@@ -1346,18 +1376,22 @@ if opcao_entrada == "Exemplo do Catálogo":
         imagem_entrada = img_raw
         imagem_processada = imagem_entrada
 
-if imagem_entrada is not None and opcao_entrada == "Adicionar foto":
-    categoria_entrada = st.sidebar.radio(
-        "Qual peça você deseja combinar?",
-        ["Parte de Cima", "Parte de Baixo"],
-        key="peca_foco",
-    )
+if imagem_entrada is not None:
+    if opcao_entrada == "Adicionar foto":
+        categoria_entrada = st.sidebar.radio(
+            "Qual peça você deseja combinar?",
+            ["Parte de Cima", "Parte de Baixo"],
+            key="peca_foco",
+        )
+        imagem_processada = recortar_peca_inteligente(imagem_entrada, categoria_entrada)
+    else:
+        imagem_processada = imagem_entrada
+
     estilo_combinacao = st.sidebar.radio(
         "Qual estilo de combinação você prefere?",
         ["Combinação Segura", "Combinação Ousada"],
         key="estilo_combinacao",
     )
-    imagem_processada = recortar_peca_inteligente(imagem_entrada, categoria_entrada)
 
 entrada_assinatura = (
     opcao_entrada,
@@ -1416,8 +1450,14 @@ if deve_exibir_resultado:
     # ── Painel de recomendações ──
     with col_recom:
         with st.spinner("Calculando similaridade vetorial e compondo o look..."):
-            # Lógica de Recomendação
-            vetor_query = extrair_embedding(imagem_processada)
+            # Lógica de Recomendação com Fusão Multimodal (CIR)
+            vetor_img = extrair_embedding(imagem_processada)
+            if estilo_combinacao in PROMPTS_ESTILO:
+                vetor_txt = extrair_embedding_texto(PROMPTS_ESTILO[estilo_combinacao])
+                vetor_query = fundir_embeddings(vetor_img, vetor_txt, peso_img=0.75)
+            else:
+                vetor_query = vetor_img
+
             scores = np.dot(embeddings_catalogo, vetor_query)
 
             df_temp = df_catalogo.copy()

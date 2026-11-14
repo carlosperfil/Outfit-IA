@@ -46,6 +46,9 @@ def processar_e_consolidar_csvs():
         elif 'calça' in nome_arq or 'calca' in nome_arq:
             cat_macro = 'Parte de Baixo'
             subcat = 'Calça'
+        elif 'saia' in nome_arq:
+            cat_macro = 'Parte de Baixo'
+            subcat = 'Saia'
         elif 'casaco' in nome_arq:
             cat_macro = 'Casacos e Jaquetas'
             subcat = 'Casaco'
@@ -58,6 +61,18 @@ def processar_e_consolidar_csvs():
         elif 'sapato' in nome_arq:
             cat_macro = 'Calçados'
             subcat = 'Sapato'
+        elif 'cropped' in nome_arq:
+            cat_macro = 'Parte de Cima'
+            subcat = 'Cropped'
+        elif 'polo' in nome_arq:
+            cat_macro = 'Parte de Cima'
+            subcat = 'Polo'
+        elif 'regata' in nome_arq:
+            cat_macro = 'Parte de Cima'
+            subcat = 'Regata'
+        elif 'blusa' in nome_arq:
+            cat_macro = 'Parte de Cima'
+            subcat = 'Blusa'
         else:
             cat_macro = 'Parte de Cima'
             subcat = 'Camiseta'
@@ -83,7 +98,25 @@ def processar_e_consolidar_csvs():
     else:
         df_consolidado['color'] = df_consolidado['color'].fillna('Não informada')
 
-    # 4. Selecionar e renomear colunas essenciais para a IA e PoC
+    # 4. Extrair a melhor imagem priorizando fotos de peças isoladas (packshots /13.jpg ou /1.jpeg)
+    def extrair_melhor_imagem(row):
+        todas_urls = []
+        for col in [c for c in row.index if 'image' in c.lower()]:
+            val = row[col]
+            if pd.notna(val) and isinstance(val, str):
+                for linha in val.split('\n'):
+                    linha = linha.strip()
+                    if linha.startswith('http'):
+                        todas_urls.append(linha)
+        if not todas_urls:
+            return None
+        packshots = [u for u in todas_urls if '/13.jpg' in u or '/1.jpeg' in u]
+        return packshots[0] if packshots else todas_urls[0]
+
+    df_consolidado['image'] = df_consolidado.apply(extrair_melhor_imagem, axis=1)
+    df_consolidado = df_consolidado[df_consolidado['image'].notna()].copy()
+
+    # 5. Selecionar e renomear colunas essenciais para a IA e PoC
     colunas_chave = [
         'title', 'genero', 'categoria_macro', 'subcategoria', 
         'color', 'preco_limpo', 'image', 'item_page_link', 'brand'

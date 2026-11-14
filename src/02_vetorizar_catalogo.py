@@ -69,56 +69,82 @@ sessao.mount(
     ),
 )
 
-# 4. Extrair os embeddings para cada produto
+# 4. Carregar cache de embeddings anteriores se existir
+cache_embeddings = {}
+catalogo_bak = PROCESSED_DIR / 'catalogo_renner_consolidado.csv.bak'
+embeddings_path = PROCESSED_DIR / 'embeddings_catalogo.npy'
+if catalogo_bak.exists() and embeddings_path.exists():
+    try:
+        df_bak = pd.read_csv(catalogo_bak)
+        matriz_bak = np.load(embeddings_path)
+        if len(df_bak) == len(matriz_bak):
+            cache_embeddings = dict(zip(df_bak['image'], matriz_bak))
+            print(f"Cache encontrado: {len(cache_embeddings)} embeddings reaproveitáveis.")
+    except Exception as exc:
+        print(f"Não foi possível carregar cache anterior: {exc}")
+
+# 5. Extrair os embeddings para cada produto
 embeddings_lista = []
+indices_sucesso = []
 falhas = []
 
 print("A iniciar a vetorização das imagens do catálogo...")
 for idx, row in df.iterrows():
-    img_url = row['image']
-    try:
-        imagem = descarregar_imagem(img_url)
-        # Processar imagem e obter embedding com CLIP
-        inputs = processor(images=imagem, return_tensors="pt").to(device)
-        with torch.no_grad():
-            image_features = model.get_image_features(**inputs)
-            if not isinstance(image_features, torch.Tensor):
-                image_features = image_features.pooler_output
-            # Normalização L2 para cálculo direto de similaridade por cosseno
-            image_features = image_features / image_features.norm(p=2, dim=-1, keepdim=True)
-            vector = image_features.cpu().numpy().flatten()
-        if vector.shape != (512,) or not np.isfinite(vector).all():
-            raise ValueError(f"embedding inválido com formato {vector.shape}")
+    img_url = str(row['image']).strip()
+    
+    # 5.1 Verificar se já está no cache
+    if img_url in cache_embeddings:
+        vector = cache_embeddings[img_url]
         embeddings_lista.append(vector)
-    except (requests.RequestException, ValueError, RuntimeError) as exc:
-        falhas.append({
-            'id_produto': row['id_produto'],
-            'title': row['title'],
-            'image': img_url,
-            'erro': str(exc),
-        })
-        print(f"[Erro] Produto {row['id_produto']} - {row['title']}: {exc}")
+        indices_sucesso.append(idx)
+    else:
+        try:
+            imagem = descarregar_imagem(img_url)
+            # Processar imagem e obter embedding com CLIP
+            inputs = processor(images=imagem, return_tensors="pt").to(device)
+            with torch.no_grad():
+                image_features = model.get_image_features(**inputs)
+                if not isinstance(image_features, torch.Tensor):
+                    image_features = image_features.pooler_output
+                # Normalização L2 para cálculo direto de similaridade por cosseno
+                image_features = image_features / image_features.norm(p=2, dim=-1, keepdim=True)
+                vector = image_features.cpu().numpy().flatten()
+            if vector.shape != (512,) or not np.isfinite(vector).all():
+                raise ValueError(f"embedding inválido com formato {vector.shape}")
+            embeddings_lista.append(vector)
+            indices_sucesso.append(idx)
+        except (requests.RequestException, ValueError, RuntimeError, OSError) as exc:
+            falhas.append({
+                'id_produto': row.get('id_produto', idx),
+                'title': row['title'],
+                'image': img_url,
+                'erro': str(exc),
+            })
+            print(f"[Aviso] Produto {idx} ignorado por falha na imagem ({exc})")
     
     if (idx + 1) % 50 == 0 or (idx + 1) == len(df):
-        print(f"Progresso: {idx + 1}/{len(df)} imagens processadas.")
+        print(f"Progresso: {idx + 1}/{len(df)} imagens processadas ({len(embeddings_lista)} válidos).")
 
+# 6. Sincronizar catálogo e matriz de embeddings
 if falhas:
+    print(f"\n{len(falhas)} produto(s) falharam e foram removidos do catálogo.")
+    df_final = df.loc[indices_sucesso].copy().reset_index(drop=True)
+    df_final.index.name = 'id_produto'
+    df_final.to_csv(PROCESSED_DIR / 'catalogo_renner_consolidado.csv')
     falhas_df = pd.DataFrame(falhas)
     falhas_df.to_csv(PROCESSED_DIR / 'falhas_vetorizacao.csv', index=False)
-    raise RuntimeError(
-        f"{len(falhas)} produto(s) não puderam ser vetorizados. "
-        f"Detalhes salvos em '{PROCESSED_DIR / 'falhas_vetorizacao.csv'}'."
-    )
+else:
+    df_final = df
 
-# 5. Guardar a matriz de embeddings num ficheiro NumPy (.npy)
+# 7. Guardar a matriz de embeddings num ficheiro NumPy (.npy)
 matriz_embeddings = np.array(embeddings_lista, dtype=np.float32)
-if matriz_embeddings.shape != (len(df), 512):
+if matriz_embeddings.shape != (len(df_final), 512):
     raise RuntimeError(
         f"Matriz de embeddings inconsistente: {matriz_embeddings.shape}; "
-        f"esperado: ({len(df)}, 512)"
+        f"esperado: ({len(df_final)}, 512)"
     )
 np.save(PROCESSED_DIR / 'embeddings_catalogo.npy', matriz_embeddings)
 
 print("\nConcluído com sucesso!")
-print(f"Matriz de embeddings gerada com formato: {matriz_embeddings.shape}")
-print("Ficheiro guardado como: 'embeddings_catalogo.npy'")
+print(f"Catálogo final: {len(df_final)} produtos sincronizados.")
+print(f"Matriz de embeddings: {matriz_embeddings.shape}")

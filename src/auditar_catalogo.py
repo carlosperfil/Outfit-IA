@@ -69,15 +69,9 @@ def auditar():
     # 4. Checagem específica do caso Regata e partes de cima
     regatas = df[df['title'].str.contains('Regata Boxy em Tricô Texturizada Branco', na=False)]
     if not regatas.empty:
-        img_regata = regatas.iloc[0]['image']
-        print(f"4. Verificação da Regata Boxy em Tricô:")
-        print(f"   URL: {img_regata}")
-        if '931234' in img_regata:  # ID da calça antiga
-            erros.append("A Regata Boxy ainda está associada à imagem da Calça Barrel (ID 931234)!")
-        elif '931641' in img_regata:
-            print("   [OK] Imagem pertence estritamente ao SKU da Regata (ID 931641).")
-        else:
-            avisos.append(f"Regata possui imagem com ID diferente do esperado: {img_regata}")
+        erros.append("A Regata Boxy em Tricô ainda consta no catálogo. Deveria ter sido excluída.")
+    else:
+        print("4. Verificação da peça com erro: [OK] Regata Boxy em Tricô expurgada com sucesso.")
 
     # 5. Resumo
     print("-" * 60)

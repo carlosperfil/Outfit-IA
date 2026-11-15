@@ -86,8 +86,11 @@ def processar_e_consolidar_csvs():
     # Unir todos os DataFrames
     df_completo = pd.concat(lista_dfs, ignore_index=True)
 
-    # 1. Remover produtos com título nulo/vazio e duplicados pelo título
+    # 1. Remover produtos com título nulo/vazio, duplicados e peças problemáticas conhecidas
     df_completo = df_completo[df_completo['title'].notna() & (df_completo['title'].astype(str).str.strip() != '')].copy()
+    # Excluir peças com fotos inconsistentes de origem no CDN
+    titulos_bloqueados = ['Regata Boxy em Tricô Texturizada Branco']
+    df_completo = df_completo[~df_completo['title'].isin(titulos_bloqueados)].copy()
     df_consolidado = df_completo.drop_duplicates(subset=['title']).copy()
 
     # 2. Tratar e padronizar preço

@@ -1285,13 +1285,18 @@ def carregar_modelo():
     return model, processor, device
 
 @st.cache_data
-def carregar_catalogo_e_embeddings():
+def carregar_catalogo_e_embeddings(csv_mtime, npy_mtime):
     df = pd.read_csv(PROCESSED_DIR / 'catalogo_renner_consolidado.csv')
     embeddings = np.load(PROCESSED_DIR / 'embeddings_catalogo.npy')
     return df, embeddings
 
 model, processor, device = carregar_modelo()
-df_catalogo, embeddings_catalogo = carregar_catalogo_e_embeddings()
+_csv_path = PROCESSED_DIR / 'catalogo_renner_consolidado.csv'
+_npy_path = PROCESSED_DIR / 'embeddings_catalogo.npy'
+df_catalogo, embeddings_catalogo = carregar_catalogo_e_embeddings(
+    _csv_path.stat().st_mtime if _csv_path.exists() else 0,
+    _npy_path.stat().st_mtime if _npy_path.exists() else 0,
+)
 
 def extrair_embedding(imagem_pil):
     inputs = processor(images=imagem_pil, return_tensors="pt").to(device)

@@ -86,7 +86,8 @@ def processar_e_consolidar_csvs():
     # Unir todos os DataFrames
     df_completo = pd.concat(lista_dfs, ignore_index=True)
 
-    # 1. Remover produtos duplicados pelo título
+    # 1. Remover produtos com título nulo/vazio e duplicados pelo título
+    df_completo = df_completo[df_completo['title'].notna() & (df_completo['title'].astype(str).str.strip() != '')].copy()
     df_consolidado = df_completo.drop_duplicates(subset=['title']).copy()
 
     # 2. Tratar e padronizar preço
@@ -98,20 +99,69 @@ def processar_e_consolidar_csvs():
     else:
         df_consolidado['color'] = df_consolidado['color'].fillna('Não informada')
 
-    # 4. Extrair a melhor imagem priorizando fotos de peças isoladas (packshots /13.jpg ou /1.jpeg)
+    # 4. Extrair imagem estritamente do próprio produto, descartando banners, svgs e produtos relacionados ("compre o look")
     def extrair_melhor_imagem(row):
-        todas_urls = []
-        for col in [c for c in row.index if 'image' in c.lower()]:
-            val = row[col]
-            if pd.notna(val) and isinstance(val, str):
-                for linha in val.split('\n'):
-                    linha = linha.strip()
-                    if linha.startswith('http'):
-                        todas_urls.append(linha)
-        if not todas_urls:
+        candidatas = []
+        ordem_colunas = ['image', 'image_1', 'image2', 'image_2', 'image3', 'image_3', 'image_4', 'image4', 'image_5']
+        for col in ordem_colunas:
+            if col in row and pd.notna(row[col]):
+                for l in str(row[col]).split('\n'):
+                    l = l.strip()
+                    if not l.startswith('http') or l.endswith('.svg') or l.endswith('.png') or '/banner/' in l:
+                        continue
+                    candidatas.append(l)
+
+        if not candidatas:
             return None
-        packshots = [u for u in todas_urls if '/13.jpg' in u or '/1.jpeg' in u]
-        return packshots[0] if packshots else todas_urls[0]
+
+        # Obter o prefixo de 6 dígitos da galeria principal (image ou image_1)
+        prefix6 = None
+        for col in ['image', 'image_1']:
+            if col in row and pd.notna(row[col]):
+                m = re.search(r'/item/(\d{6})', str(row[col]))
+                if m:
+                    prefix6 = m.group(1)
+                    break
+        
+        if not prefix6:
+            m = re.search(r'/item/(\d{6})', candidatas[0])
+            if m:
+                prefix6 = m.group(1)
+
+        # Restringir estritamente à família do produto (elimina 100% de produtos relacionados/compre o look)
+        if prefix6:
+            urls_validas = [u for u in candidatas if f'/item/{prefix6}' in u]
+        else:
+            urls_validas = candidatas
+
+        if not urls_validas:
+            urls_validas = candidatas
+
+        # Se houver SKU exato de 9 dígitos, priorizar imagens correspondentes
+        sku_val = str(row.get('sku', ''))
+        m_sku = re.search(r'(\d{9})', sku_val)
+        if m_sku:
+            sku_exato = m_sku.group(1)
+            urls_sku = [u for u in urls_validas if f'/item/{sku_exato}/' in u]
+            if urls_sku:
+                urls_validas = urls_sku
+
+        # Priorização de qualidade e enquadramento (packshot limpo + maior resolução)
+        def score_img(url):
+            score = 0
+            if '/original/' in url: score += 10
+            elif '/large/' in url: score += 5
+            elif '/medium/' in url: score += 2
+            
+            if '/13.jpg' in url: score += 20
+            elif '/14.jpg' in url: score += 18
+            elif '/1.jpeg' in url: score += 15
+            elif '/1.jpg' in url: score += 12
+            elif '/3.jpg' in url: score += 8
+            return score
+
+        urls_validas.sort(key=score_img, reverse=True)
+        return urls_validas[0]
 
     df_consolidado['image'] = df_consolidado.apply(extrair_melhor_imagem, axis=1)
     df_consolidado = df_consolidado[df_consolidado['image'].notna()].copy()

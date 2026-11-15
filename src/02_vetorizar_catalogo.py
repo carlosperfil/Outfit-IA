@@ -144,6 +144,7 @@ if matriz_embeddings.shape != (len(df_final), 512):
         f"esperado: ({len(df_final)}, 512)"
     )
 np.save(PROCESSED_DIR / 'embeddings_catalogo.npy', matriz_embeddings)
+df_final.to_csv(catalogo_bak)
 
 print("\nConcluído com sucesso!")
 print(f"Catálogo final: {len(df_final)} produtos sincronizados.")

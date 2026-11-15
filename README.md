@@ -9,7 +9,9 @@ Aplicação de recomendação de looks baseada em embeddings visuais do modelo C
 - `src/01_consolidar_dados.py`: consolida os CSVs brutos.
 - `src/02_vetorizar_catalogo.py`: gera os embeddings das imagens.
 - `src/03_mecanismo_recomendacao.py`: executa um teste de recomendação.
+- `src/auditar_catalogo.py`: auditoria automatizada de integridade do catálogo e embeddings.
 - `app.py`: interface Streamlit.
+- `DOSSIE_TECNICO.md`: dossiê técnico e acadêmico completo para a banca examinadora.
 
 Na interface, a fonte `Adicionar foto` permite tirar uma foto em tela
 cheia pelo celular ou selecionar uma imagem existente.

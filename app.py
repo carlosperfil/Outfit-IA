@@ -159,7 +159,7 @@ def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas):
             0.12 if normalizar_cor(row["color"]) in cores_usadas else 0
         ),
         axis=1,
-    )
+    ).clip(lower=0.0)
     return candidatos.sort_values("score_diversidade", ascending=False).head(5)
 
 
@@ -1114,6 +1114,17 @@ st.markdown("""
         box-shadow: 0 0 6px rgba(138,146,117,0.65);
     }
 
+    .badge-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+        margin-bottom: 1rem;
+    }
+
+    .badge-row .status-badge {
+        margin: 0;
+    }
+
     /* ── Mobile-only layout ─────────────────────────── */
     @media (max-width: 768px) {
         [data-testid="stHeader"] [data-testid="stIconMaterial"] {
@@ -1290,13 +1301,35 @@ def carregar_catalogo_e_embeddings(csv_mtime, npy_mtime):
     embeddings = np.load(PROCESSED_DIR / 'embeddings_catalogo.npy')
     return df, embeddings
 
-model, processor, device = carregar_modelo()
-_csv_path = PROCESSED_DIR / 'catalogo_renner_consolidado.csv'
-_npy_path = PROCESSED_DIR / 'embeddings_catalogo.npy'
-df_catalogo, embeddings_catalogo = carregar_catalogo_e_embeddings(
-    _csv_path.stat().st_mtime if _csv_path.exists() else 0,
-    _npy_path.stat().st_mtime if _npy_path.exists() else 0,
-)
+try:
+    model, processor, device = carregar_modelo()
+    _csv_path = PROCESSED_DIR / 'catalogo_renner_consolidado.csv'
+    _npy_path = PROCESSED_DIR / 'embeddings_catalogo.npy'
+    arquivos_ausentes = [str(p) for p in (_csv_path, _npy_path) if not p.exists()]
+    if arquivos_ausentes:
+        raise FileNotFoundError("Arquivos processados ausentes: " + ", ".join(arquivos_ausentes))
+    df_catalogo, embeddings_catalogo = carregar_catalogo_e_embeddings(
+        _csv_path.stat().st_mtime,
+        _npy_path.stat().st_mtime,
+    )
+    if (
+        embeddings_catalogo.ndim != 2
+        or embeddings_catalogo.shape[1] != 512
+        or len(df_catalogo) != embeddings_catalogo.shape[0]
+    ):
+        raise ValueError(
+            "Catálogo e embeddings fora de sincronia: "
+            f"{len(df_catalogo)} produtos vs {embeddings_catalogo.shape}"
+        )
+except Exception as exc:
+    st.error("Não foi possível inicializar o Outfit IA.")
+    st.markdown(
+        "Verifique se os dados processados existem e se o modelo CLIP pôde ser carregado. "
+        "Para gerar os dados, rode `python src/02_vetorizar_catalogo.py` a partir da raiz do projeto."
+    )
+    with st.expander("Detalhes do erro"):
+        st.code(str(exc))
+    st.stop()
 
 def extrair_embedding(imagem_pil):
     inputs = processor(images=imagem_pil, return_tensors="pt").to(device)
@@ -1337,6 +1370,7 @@ def fundir_embeddings(vetor_img, vetor_txt, peso_img=0.75):
         vetor_fuso = vetor_fuso / norma
     return vetor_fuso
 
+@st.cache_resource
 def descarregar_imagem_url(url):
     try:
         res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=5)
@@ -1430,6 +1464,11 @@ with st.sidebar.expander("Área administrativa"):
         else:
             st.session_state["admin_autenticado"] = False
             st.error("Senha administrativa inválida.")
+
+    if st.session_state.get("admin_autenticado"):
+        if st.button("Sair da área administrativa", key="admin_logout"):
+            st.session_state["admin_autenticado"] = False
+            st.rerun()
 
 deve_exibir_resultado = (
     imagem_entrada is not None
@@ -1537,8 +1576,10 @@ if deve_exibir_resultado:
                 f'<div class="panel recommendation-panel">'
                 f'<p class="panel-title">Look recomendado</p>'
                 f'<p class="panel-subtitle">Combinações selecionadas para você</p>'
+                f'<div class="badge-row">'
                 f'<span class="status-badge">Categoria: {cat_detetada}</span>'
                 f'{badges_estilo}'
+                f'</div>'
                 f'</div>',
                 unsafe_allow_html=True,
             )
@@ -1562,6 +1603,13 @@ if deve_exibir_resultado:
                     preco = item['preco_limpo']
                     preco_texto = f"R$ {preco:.2f}" if pd.notna(preco) else "Preço não informado"
                     has_alt = len(top_items) > 1
+                    link_produto = item.get("item_page_link")
+                    link_html = ""
+                    if isinstance(link_produto, str) and link_produto.startswith("http"):
+                        link_html = (
+                            f'<br/><a href="{link_produto}" target="_blank" '
+                            'class="product-link">Ver na loja</a>'
+                        )
                     st.markdown(
                         textwrap.dedent(
                             f"""\
@@ -1570,9 +1618,7 @@ if deve_exibir_resultado:
                             <strong>{item['title']}</strong>
                             <p class="item-meta">{preco_texto}  |  {item['color']}</p>
                             <span class="metric">Compatibilidade {item['score_diversidade']:.0%}</span>
-                            {img_tag}
-                            <br/>
-                            <a href="{item['item_page_link']}" target="_blank" class="product-link">Ver na loja</a>
+                            {img_tag}{link_html}
                             </div>"""
                         ).strip(),
                         unsafe_allow_html=True,

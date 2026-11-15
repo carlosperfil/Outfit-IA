@@ -810,6 +810,10 @@ st.markdown("""
         margin-bottom: 1.25rem;
     }
 
+    .feedback-panel {
+        margin-bottom: 1.25rem;
+    }
+
     .recommendation-card h3 {
         display: inline-flex;
         align-items: center;
@@ -1427,7 +1431,7 @@ if imagem_entrada is not None:
         imagem_processada = imagem_entrada
 
     estilo_combinacao = st.sidebar.radio(
-        "Qual estilo de combinação você prefere?",
+        "Qual combinação você prefere?",
         ["Combinação Segura", "Combinação Ousada"],
         key="estilo_combinacao",
     )

@@ -89,7 +89,11 @@ def processar_e_consolidar_csvs():
     # 1. Remover produtos com título nulo/vazio, duplicados e peças problemáticas conhecidas
     df_completo = df_completo[df_completo['title'].notna() & (df_completo['title'].astype(str).str.strip() != '')].copy()
     # Excluir peças com fotos inconsistentes de origem no CDN
-    titulos_bloqueados = ['Regata Boxy em Tricô Texturizada Branco']
+    titulos_bloqueados = [
+        'Regata Boxy em Tricô Texturizada Branco',  # foto incorreta no CDN
+        'Bermuda Fila Player FBOX II-8 Masculina',   # peça masculina em arquivo feminino
+        'Bermuda Masculina Umbro Flex Essential',     # peça masculina em arquivo feminino
+    ]
     df_completo = df_completo[~df_completo['title'].isin(titulos_bloqueados)].copy()
     df_consolidado = df_completo.drop_duplicates(subset=['title']).copy()
 

@@ -9,6 +9,7 @@ import hmac
 import sqlite3
 import textwrap
 import unicodedata
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from PIL import Image
@@ -176,10 +177,21 @@ def preparar_banco_feedback():
                 comentario TEXT,
                 estilo TEXT,
                 categoria TEXT,
-                compatibilidade_media REAL
+                compatibilidade_media REAL,
+                tempo_clip REAL,
+                tempo_texto REAL,
+                tempo_fusao REAL,
+                tempo_similaridade REAL,
+                tempo_total REAL
             )
             """
         )
+        # Adicionar colunas de performance se não existirem (para tabelas antigas)
+        cursor = conexao.execute("PRAGMA table_info(avaliacoes)")
+        colunas_existentes = {row[1] for row in cursor.fetchall()}
+        for coluna in ['tempo_clip', 'tempo_texto', 'tempo_fusao', 'tempo_similaridade', 'tempo_total']:
+            if coluna not in colunas_existentes:
+                conexao.execute(f"ALTER TABLE avaliacoes ADD COLUMN {coluna} REAL")
 
 
 # ── Banco de Dados (Supabase primário + SQLite secundário) ──
@@ -190,8 +202,9 @@ def _salvar_sqlite(dados):
         conexao.execute(
             """
             INSERT INTO avaliacoes
-                (criado_em, nota, comentario, estilo, categoria, compatibilidade_media)
-            VALUES (?, ?, ?, ?, ?, ?)
+                (criado_em, nota, comentario, estilo, categoria, compatibilidade_media,
+                 tempo_clip, tempo_texto, tempo_fusao, tempo_similaridade, tempo_total)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 dados["criado_em"],
@@ -200,6 +213,11 @@ def _salvar_sqlite(dados):
                 dados["estilo"],
                 dados["categoria"],
                 dados["compatibilidade_media"],
+                dados.get("tempo_clip"),
+                dados.get("tempo_texto"),
+                dados.get("tempo_fusao"),
+                dados.get("tempo_similaridade"),
+                dados.get("tempo_total"),
             ),
         )
 
@@ -234,7 +252,9 @@ def usar_supabase():
     return cliente_supabase() is not None
 
 
-def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_media):
+def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_media,
+                       tempo_clip=None, tempo_texto=None, tempo_fusao=None,
+                       tempo_similaridade=None, tempo_total=None):
     """
     Persiste uma avaliação do look.
     Usa o Supabase como banco primário e faz fallback automático para SQLite se houver falha.
@@ -247,6 +267,11 @@ def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_med
         "estilo": estilo,
         "categoria": categoria,
         "compatibilidade_media": float(compatibilidade_media) if compatibilidade_media is not None else None,
+        "tempo_clip": float(tempo_clip) if tempo_clip is not None else None,
+        "tempo_texto": float(tempo_texto) if tempo_texto is not None else None,
+        "tempo_fusao": float(tempo_fusao) if tempo_fusao is not None else None,
+        "tempo_similaridade": float(tempo_similaridade) if tempo_similaridade is not None else None,
+        "tempo_total": float(tempo_total) if tempo_total is not None else None,
     }
 
     cliente = cliente_supabase()
@@ -297,7 +322,8 @@ def carregar_avaliacoes():
                 cliente.table("avaliacoes")
                 .select(
                     "criado_em, nota, comentario, estilo, categoria, "
-                    "compatibilidade_media"
+                    "compatibilidade_media, tempo_clip, tempo_texto, tempo_fusao, "
+                    "tempo_similaridade, tempo_total"
                 )
                 .order("criado_em", desc=True)
                 .execute()
@@ -312,7 +338,8 @@ def carregar_avaliacoes():
         df = pd.read_sql_query(
             """
             SELECT criado_em, nota, comentario, estilo, categoria,
-                   compatibilidade_media
+                   compatibilidade_media, tempo_clip, tempo_texto, tempo_fusao,
+                   tempo_similaridade, tempo_total
             FROM avaliacoes
             ORDER BY criado_em DESC
             """,
@@ -1499,14 +1526,44 @@ if deve_exibir_resultado:
     with col_recom:
         with st.spinner("Calculando similaridade vetorial e compondo o look..."):
             # Lógica de Recomendação com Fusão Multimodal (CIR)
+            # Medições de tempo
+            tempo_total_inicio = time.perf_counter()
+
+            # 1. Extração de embedding da imagem
+            start_clip = time.perf_counter()
             vetor_img = extrair_embedding(imagem_processada)
+            tempo_clip = time.perf_counter() - start_clip
+
+            # 2. Extração de embedding textual (se aplicável)
+            tempo_texto = 0.0
+            tempo_fusao = 0.0
             if estilo_combinacao in PROMPTS_ESTILO:
+                start_texto = time.perf_counter()
                 vetor_txt = extrair_embedding_texto(PROMPTS_ESTILO[estilo_combinacao])
+                tempo_texto = time.perf_counter() - start_texto
+
+                # 3. Fusão de embeddings
+                start_fusao = time.perf_counter()
                 vetor_query = fundir_embeddings(vetor_img, vetor_txt, peso_img=0.75)
+                tempo_fusao = time.perf_counter() - start_fusao
             else:
                 vetor_query = vetor_img
 
+            # 4. Cálculo de similaridade
+            start_similaridade = time.perf_counter()
             scores = np.dot(embeddings_catalogo, vetor_query)
+            tempo_similaridade = time.perf_counter() - start_similaridade
+
+            tempo_total = time.perf_counter() - tempo_total_inicio
+
+            # Salvar tempos no session state para uso no painel admin
+            st.session_state["ultimos_tempos"] = {
+                "tempo_clip": tempo_clip,
+                "tempo_texto": tempo_texto,
+                "tempo_fusao": tempo_fusao,
+                "tempo_similaridade": tempo_similaridade,
+                "tempo_total": tempo_total,
+            }
 
             df_temp = df_catalogo.copy()
             df_temp['score'] = scores
@@ -1576,6 +1633,7 @@ if deve_exibir_resultado:
                 if estilo_combinacao
                 else ''
             )
+
             st.markdown(
                 f'<div class="panel recommendation-panel">'
                 f'<p class="panel-title">Look recomendado</p>'
@@ -1666,6 +1724,11 @@ if deve_exibir_resultado:
                             estilo_combinacao,
                             cat_detetada,
                             compatibilidade_media,
+                            tempo_clip,
+                            tempo_texto,
+                            tempo_fusao,
+                            tempo_similaridade,
+                            tempo_total,
                         )
                         st.session_state["avaliacao_enviada"] = True
                         st.rerun()
@@ -1706,6 +1769,28 @@ if st.session_state.get("admin_autenticado"):
         col_total.metric("Total de avaliações", len(avaliacoes))
         col_fonte.metric("Banco de dados", fonte_admin)
         st.dataframe(avaliacoes, use_container_width=True, hide_index=True)
+
+        # Métricas de performance (última geração)
+        st.markdown("### Performance da Última Geração")
+        if st.session_state.get("ultimos_tempos"):
+            tempos = st.session_state["ultimos_tempos"]
+            colunas_ultima = st.columns(5)
+            colunas_ultima[0].metric("CLIP (ms)", f"{tempos['tempo_clip']*1000:.1f}")
+            colunas_ultima[1].metric("Texto (ms)", f"{tempos['tempo_texto']*1000:.1f}")
+            colunas_ultima[2].metric("Fusão (ms)", f"{tempos['tempo_fusao']*1000:.1f}")
+            colunas_ultima[3].metric("Similaridade (ms)", f"{tempos['tempo_similaridade']*1000:.1f}")
+            colunas_ultima[4].metric("Total (ms)", f"{tempos['tempo_total']*1000:.1f}")
+        else:
+            st.info("Nenhuma geração realizada nesta sessão.")
+
+        # Métricas de performance (média histórica)
+        st.markdown("### Performance Média (Histórico)")
+        colunas_perf = st.columns(5)
+        colunas_perf[0].metric("CLIP (ms)", f"{avaliacoes['tempo_clip'].mean()*1000:.1f}")
+        colunas_perf[1].metric("Texto (ms)", f"{avaliacoes['tempo_texto'].mean()*1000:.1f}")
+        colunas_perf[2].metric("Fusão (ms)", f"{avaliacoes['tempo_fusao'].mean()*1000:.1f}")
+        colunas_perf[3].metric("Similaridade (ms)", f"{avaliacoes['tempo_similaridade'].mean()*1000:.1f}")
+        colunas_perf[4].metric("Total (ms)", f"{avaliacoes['tempo_total'].mean()*1000:.1f}")
         csv_avaliacoes = avaliacoes.to_csv(index=False).encode("utf-8-sig")
         st.download_button(
             "Baixar avaliações em CSV",

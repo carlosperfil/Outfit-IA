@@ -11,7 +11,12 @@ CREATE TABLE IF NOT EXISTS public.avaliacoes (
     comentario TEXT,
     estilo TEXT,
     categoria TEXT,
-    compatibilidade_media REAL
+    compatibilidade_media REAL,
+    tempo_clip REAL,
+    tempo_texto REAL,
+    tempo_fusao REAL,
+    tempo_similaridade REAL,
+    tempo_total REAL
 );
 
 -- 2. Habilitação do Row Level Security (RLS)

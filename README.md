@@ -82,3 +82,31 @@ Exemplo: `http://192.168.0.15:8501`.
 
 No primeiro acesso, permita o Python no Firewall do Windows para redes
 privadas. O computador e o smartphone precisam estar conectados à mesma rede.
+
+## Limitações e Considerações
+
+### Limitações do Sistema
+
+- **Viés do modelo CLIP:** O modelo CLIP foi treinado em dados genéricos da internet, com tendência para estética europeia/americana. Pode não capturar bem estilos brasileiros ou regionais específicos.
+- **Catálogo limitado:** A PoC utiliza apenas o catálogo da Lojas Renner. Recomendações não consideram outras lojas ou marcas.
+- **Sem contexto de ocasião:** O sistema não considera ocasião (trabalho, casual, festa), clima/estação do ano ou tipo de corpo do usuário.
+- **Estilo pessoal:** Não aprende preferências individuais do usuário através de histórico de compras ou feedback detalhado.
+- **Texturas complexas:** Peças com padrões muito complexos, transparências ou texturas incomuns podem ter embeddings menos precisos.
+
+### Vieses e Privacidade
+
+- **Dados de treinamento:** O CLIP foi treinado em dados que podem conter vieses de representação de gênero, etnia e estilo de vida.
+- **Privacidade de fotos:** Fotos enviadas pelo usuário não são armazenadas permanentemente. Apenas embeddings vetoriais são gerados em memória e descartados após a recomendação.
+- **Dados raspados:** O catálogo da Renner foi obtido para fins de teste/PoC. Em produção, seria necessário acordo de licenciamento ou integração oficial com APIs das lojas.
+
+### Casos de Erro Conhecidos
+
+- Fotos com fundo muito poluído ou peça parcialmente fora do quadro podem resultar em segmentação imprecisa.
+- Peças muito deformadas (ex: roupas amassadas, em manequins) podem ter embeddings de baixa qualidade.
+- Cores muito similares entre peças sugeridas podem não ser adequadamente penalizadas em todas as situações.
+
+### Performance
+
+- Tempos de processamento variam conforme hardware (CPU vs GPU).
+- Primeira execução pode ser mais lenta devido ao carregamento do modelo CLIP.
+- Recomendações são geradas em tempo real, mas não há cache de resultados para combinações repetidas.

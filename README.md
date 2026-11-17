@@ -83,6 +83,27 @@ Exemplo: `http://192.168.0.15:8501`.
 No primeiro acesso, permita o Python no Firewall do Windows para redes
 privadas. O computador e o smartphone precisam estar conectados à mesma rede.
 
+## Problema Real: Dificuldade de Combinação de Roupas
+
+A dificuldade em combinar roupas é um problema amplamente documentado:
+
+### Evidências de Pesquisa
+
+- **suGATALOG (2013):** Em survey com 54 pessoas, 83% vestem as mesmas combinações frequentemente, 80% têm roupas nunca usadas, e 76% acham que suas roupas poderiam ser melhor coordenadas. [Fonte](https://doi.org/10.1007/978-3-642-39342-6_13)
+
+- **ASOS (2026):** Pesquisa com ~2.000 consumidores UK mostra que 68% dizem que saber o que comprar é mais fácil que saber como usar; 69% acham que comprar roupas é avassalador; 64% acreditam que a indústria oferece muitas opções e pouca orientação. [Fonte](https://www.asosplc.com/news-and-media/latest-news/fashion-has-never-been-easier-to-find-so-why-is-getting-dressed-still-so-hard/)
+
+- **StyleBuddy Survey:** 7 em cada 10 pessoas admitem ter dificuldades em decidir o que comprar. [Fonte](https://www.styleserum.fashion/post/stylebuddy-survey-shows-7-out-of-10-people-have-difficulties-in-deciding-what-clothes-to-buy)
+
+- **Wardrobe Panic:** Consumidores experimentam em média 36 vezes "pânico do guarda-roupa" por ano, quando lutam para combinar peças. [Fonte](http://yusanlin.com/files/papers/recsys21_tensornet.pdf)
+
+- **Tempo gasto:** Mulheres entre 18-60 anos gastam em média 17 minutos por dia decidindo o que vestir (equivalente a 6 meses da vida). [Fonte](https://www.dailysabah.com/fashion/2016/06/06/women-spend-6-months-on-deciding-what-to-wear)
+
+### Mercado
+
+- **Personal Styling Market:** $5.0B em 2025 → $9.3B em 2033 (CAGR 8.85%) [Fonte](https://www.htfmarketintelligence.com/report/global-personal-styling-market)
+- **Online Personal Stylist:** $2.1B em 2025 → $5.4B em 2032 (CAGR 14.2%) [Fonte](https://www.worldwidemarketreports.com/market-insights/online-personal-stylist-market-939716)
+
 ## Limitações e Considerações
 
 ### Limitações do Sistema

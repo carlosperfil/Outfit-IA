@@ -140,10 +140,17 @@ def score_estilo(cor_produto, estilo):
     return 1.0 if any(termo in cor_normalizada for termo in termos) else 0.4
 
 
-def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas):
+def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas, modo="completo"):
     """Combina CLIP, cor e estilo e evita repetir cores já escolhidas."""
     candidatos = df_cat.copy()
     candidatos["score_visual"] = normalizar_scores(candidatos["score"])
+
+    if modo == "baseline":
+        # Teste A/B: apenas similaridade visual do CLIP (cosseno puro),
+        # sem regras de cor, estilo ou penalidade de diversidade.
+        candidatos["score_diversidade"] = candidatos["score_visual"]
+        return candidatos.sort_values("score_diversidade", ascending=False).head(5)
+
     candidatos["score_cor"] = candidatos["color"].apply(
         lambda cor: score_cor(cor, cores_alvo)
     )
@@ -178,6 +185,7 @@ def preparar_banco_feedback():
                 estilo TEXT,
                 categoria TEXT,
                 compatibilidade_media REAL,
+                modo TEXT,
                 tempo_clip REAL,
                 tempo_texto REAL,
                 tempo_fusao REAL,
@@ -186,12 +194,13 @@ def preparar_banco_feedback():
             )
             """
         )
-        # Adicionar colunas de performance se não existirem (para tabelas antigas)
+        # Adicionar colunas novas se não existirem (para tabelas antigas)
         cursor = conexao.execute("PRAGMA table_info(avaliacoes)")
         colunas_existentes = {row[1] for row in cursor.fetchall()}
-        for coluna in ['tempo_clip', 'tempo_texto', 'tempo_fusao', 'tempo_similaridade', 'tempo_total']:
+        for coluna in ['modo', 'tempo_clip', 'tempo_texto', 'tempo_fusao', 'tempo_similaridade', 'tempo_total']:
             if coluna not in colunas_existentes:
-                conexao.execute(f"ALTER TABLE avaliacoes ADD COLUMN {coluna} REAL")
+                tipo = 'TEXT' if coluna == 'modo' else 'REAL'
+                conexao.execute(f"ALTER TABLE avaliacoes ADD COLUMN {coluna} {tipo}")
 
 
 # ── Banco de Dados (Supabase primário + SQLite secundário) ──
@@ -203,8 +212,8 @@ def _salvar_sqlite(dados):
             """
             INSERT INTO avaliacoes
                 (criado_em, nota, comentario, estilo, categoria, compatibilidade_media,
-                 tempo_clip, tempo_texto, tempo_fusao, tempo_similaridade, tempo_total)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 modo, tempo_clip, tempo_texto, tempo_fusao, tempo_similaridade, tempo_total)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 dados["criado_em"],
@@ -213,6 +222,7 @@ def _salvar_sqlite(dados):
                 dados["estilo"],
                 dados["categoria"],
                 dados["compatibilidade_media"],
+                dados.get("modo"),
                 dados.get("tempo_clip"),
                 dados.get("tempo_texto"),
                 dados.get("tempo_fusao"),
@@ -254,7 +264,8 @@ def usar_supabase():
 
 def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_media,
                        tempo_clip=None, tempo_texto=None, tempo_fusao=None,
-                       tempo_similaridade=None, tempo_total=None):
+                       tempo_similaridade=None, tempo_total=None,
+                       modo=None):
     """
     Persiste uma avaliação do look.
     Usa o Supabase como banco primário e faz fallback automático para SQLite se houver falha.
@@ -267,6 +278,7 @@ def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_med
         "estilo": estilo,
         "categoria": categoria,
         "compatibilidade_media": float(compatibilidade_media) if compatibilidade_media is not None else None,
+        "modo": modo if modo else None,
         "tempo_clip": float(tempo_clip) if tempo_clip is not None else None,
         "tempo_texto": float(tempo_texto) if tempo_texto is not None else None,
         "tempo_fusao": float(tempo_fusao) if tempo_fusao is not None else None,
@@ -322,7 +334,7 @@ def carregar_avaliacoes():
                 cliente.table("avaliacoes")
                 .select(
                     "criado_em, nota, comentario, estilo, categoria, "
-                    "compatibilidade_media, tempo_clip, tempo_texto, tempo_fusao, "
+                    "compatibilidade_media, modo, tempo_clip, tempo_texto, tempo_fusao, "
                     "tempo_similaridade, tempo_total"
                 )
                 .order("criado_em", desc=True)
@@ -338,7 +350,7 @@ def carregar_avaliacoes():
         df = pd.read_sql_query(
             """
             SELECT criado_em, nota, comentario, estilo, categoria,
-                   compatibilidade_media, tempo_clip, tempo_texto, tempo_fusao,
+                   compatibilidade_media, modo, tempo_clip, tempo_texto, tempo_fusao,
                    tempo_similaridade, tempo_total
             FROM avaliacoes
             ORDER BY criado_em DESC
@@ -1463,6 +1475,14 @@ if imagem_entrada is not None:
         key="estilo_combinacao",
     )
 
+# Seletor temporário para teste A/B (PoC) — remover após a validação
+modo_teste = st.sidebar.selectbox(
+    "Modo de teste",
+    ["Atual (completo)", "Baseline (só CLIP)"],
+    key="modo_teste",
+)
+modo = "baseline" if modo_teste.startswith("Baseline") else "completo"
+
 entrada_assinatura = (
     opcao_entrada,
     genero_selecionado,
@@ -1471,6 +1491,7 @@ entrada_assinatura = (
     getattr(locals().get("foto_camera"), "size", None),
     categoria_entrada,
     estilo_combinacao,
+    locals().get("modo", "completo"),
 )
 if st.session_state.get("entrada_assinatura") != entrada_assinatura:
     st.session_state["entrada_assinatura"] = entrada_assinatura
@@ -1621,6 +1642,7 @@ if deve_exibir_resultado:
                     cores_alvo,
                     estilo_combinacao,
                     cores_usadas,
+                    modo=modo,
                 )
                 melhor_item = top_items.iloc[0]
                 cores_usadas.add(normalizar_cor(melhor_item["color"]))
@@ -1729,6 +1751,7 @@ if deve_exibir_resultado:
                             tempo_fusao,
                             tempo_similaridade,
                             tempo_total,
+                            modo=modo,
                         )
                         st.session_state["avaliacao_enviada"] = True
                         st.rerun()
@@ -1769,6 +1792,17 @@ if st.session_state.get("admin_autenticado"):
         col_total.metric("Total de avaliações", len(avaliacoes))
         col_fonte.metric("Banco de dados", fonte_admin)
         st.dataframe(avaliacoes, use_container_width=True, hide_index=True)
+
+        # Comparação A/B por modo de teste (PoC)
+        if "modo" in avaliacoes.columns:
+            st.markdown("### Comparação por modo de teste")
+            resumo_modo = (
+                avaliacoes.assign(modo=avaliacoes["modo"].fillna("desconhecido"))
+                .groupby("modo")
+                .agg(media_nota=("nota", "mean"), total=("nota", "count"))
+                .round(2)
+            )
+            st.dataframe(resumo_modo, use_container_width=True)
 
         # Métricas de performance (última geração)
         st.markdown("### Performance da Última Geração")

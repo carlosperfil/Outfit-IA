@@ -12,7 +12,6 @@ CREATE TABLE IF NOT EXISTS public.avaliacoes (
     estilo TEXT,
     categoria TEXT,
     compatibilidade_media REAL,
-    modo TEXT,
     tempo_clip REAL,
     tempo_texto REAL,
     tempo_fusao REAL,
@@ -43,7 +42,3 @@ USING (true);
 CREATE INDEX IF NOT EXISTS idx_avaliacoes_criado_em ON public.avaliacoes (criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_avaliacoes_nota ON public.avaliacoes (nota);
 
-
--- 5. Migração para tabelas já existentes (adiciona coluna modo se ausente)
-ALTER TABLE public.avaliacoes
-  ADD COLUMN IF NOT EXISTS modo TEXT;

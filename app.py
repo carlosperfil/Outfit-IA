@@ -136,8 +136,13 @@ def score_estilo(cor_produto, estilo):
     cor_normalizada = normalizar_cor(cor_produto)
     neutras = ("preto", "branco", "cinza", "bege", "off white", "marrom")
     contrastantes = ("laranja", "vinho", "verde", "azul", "vermelho", "roxo")
-    termos = neutras if estilo == "Combinação Segura" else contrastantes
-    return 1.0 if any(termo in cor_normalizada for termo in termos) else 0.4
+    if estilo == "Combinação Segura":
+        termos = neutras
+        return 1.0 if any(termo in cor_normalizada for termo in termos) else 0.4
+    else:
+        # Combinação Ousada: não penalizar tanto — peso neutro para todas as cores
+        # O teste A/B mostrou que a lógica de contrastantes estava piorando a percepção
+        return 0.8
 
 
 def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas, modo="completo"):
@@ -185,7 +190,6 @@ def preparar_banco_feedback():
                 estilo TEXT,
                 categoria TEXT,
                 compatibilidade_media REAL,
-                modo TEXT,
                 tempo_clip REAL,
                 tempo_texto REAL,
                 tempo_fusao REAL,
@@ -197,10 +201,9 @@ def preparar_banco_feedback():
         # Adicionar colunas novas se não existirem (para tabelas antigas)
         cursor = conexao.execute("PRAGMA table_info(avaliacoes)")
         colunas_existentes = {row[1] for row in cursor.fetchall()}
-        for coluna in ['modo', 'tempo_clip', 'tempo_texto', 'tempo_fusao', 'tempo_similaridade', 'tempo_total']:
+        for coluna in ['tempo_clip', 'tempo_texto', 'tempo_fusao', 'tempo_similaridade', 'tempo_total']:
             if coluna not in colunas_existentes:
-                tipo = 'TEXT' if coluna == 'modo' else 'REAL'
-                conexao.execute(f"ALTER TABLE avaliacoes ADD COLUMN {coluna} {tipo}")
+                conexao.execute(f"ALTER TABLE avaliacoes ADD COLUMN {coluna} REAL")
 
 
 # ── Banco de Dados (Supabase primário + SQLite secundário) ──
@@ -212,8 +215,8 @@ def _salvar_sqlite(dados):
             """
             INSERT INTO avaliacoes
                 (criado_em, nota, comentario, estilo, categoria, compatibilidade_media,
-                 modo, tempo_clip, tempo_texto, tempo_fusao, tempo_similaridade, tempo_total)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 tempo_clip, tempo_texto, tempo_fusao, tempo_similaridade, tempo_total)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 dados["criado_em"],
@@ -222,7 +225,6 @@ def _salvar_sqlite(dados):
                 dados["estilo"],
                 dados["categoria"],
                 dados["compatibilidade_media"],
-                dados.get("modo"),
                 dados.get("tempo_clip"),
                 dados.get("tempo_texto"),
                 dados.get("tempo_fusao"),
@@ -264,8 +266,7 @@ def usar_supabase():
 
 def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_media,
                        tempo_clip=None, tempo_texto=None, tempo_fusao=None,
-                       tempo_similaridade=None, tempo_total=None,
-                       modo=None):
+                       tempo_similaridade=None, tempo_total=None):
     """
     Persiste uma avaliação do look.
     Usa o Supabase como banco primário e faz fallback automático para SQLite se houver falha.

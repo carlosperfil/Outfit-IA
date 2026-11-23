@@ -145,17 +145,10 @@ def score_estilo(cor_produto, estilo):
         return 0.8
 
 
-def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas, modo="completo"):
+def selecionar_item_diverso(df_cat, cores_alvo, estilo, cores_usadas):
     """Combina CLIP, cor e estilo e evita repetir cores já escolhidas."""
     candidatos = df_cat.copy()
     candidatos["score_visual"] = normalizar_scores(candidatos["score"])
-
-    if modo == "baseline":
-        # Teste A/B: apenas similaridade visual do CLIP (cosseno puro),
-        # sem regras de cor, estilo ou penalidade de diversidade.
-        candidatos["score_diversidade"] = candidatos["score_visual"]
-        return candidatos.sort_values("score_diversidade", ascending=False).head(5)
-
     candidatos["score_cor"] = candidatos["color"].apply(
         lambda cor: score_cor(cor, cores_alvo)
     )
@@ -279,7 +272,6 @@ def registrar_avaliacao(nota, comentario, estilo, categoria, compatibilidade_med
         "estilo": estilo,
         "categoria": categoria,
         "compatibilidade_media": float(compatibilidade_media) if compatibilidade_media is not None else None,
-        "modo": modo if modo else None,
         "tempo_clip": float(tempo_clip) if tempo_clip is not None else None,
         "tempo_texto": float(tempo_texto) if tempo_texto is not None else None,
         "tempo_fusao": float(tempo_fusao) if tempo_fusao is not None else None,
@@ -335,7 +327,7 @@ def carregar_avaliacoes():
                 cliente.table("avaliacoes")
                 .select(
                     "criado_em, nota, comentario, estilo, categoria, "
-                    "compatibilidade_media, modo, tempo_clip, tempo_texto, tempo_fusao, "
+                    "compatibilidade_media, tempo_clip, tempo_texto, tempo_fusao, "
                     "tempo_similaridade, tempo_total"
                 )
                 .order("criado_em", desc=True)
@@ -351,7 +343,7 @@ def carregar_avaliacoes():
         df = pd.read_sql_query(
             """
             SELECT criado_em, nota, comentario, estilo, categoria,
-                   compatibilidade_media, modo, tempo_clip, tempo_texto, tempo_fusao,
+                   compatibilidade_media, tempo_clip, tempo_texto, tempo_fusao,
                    tempo_similaridade, tempo_total
             FROM avaliacoes
             ORDER BY criado_em DESC
@@ -1476,14 +1468,6 @@ if imagem_entrada is not None:
         key="estilo_combinacao",
     )
 
-# Seletor temporário para teste A/B (PoC) — remover após a validação
-modo_teste = st.sidebar.selectbox(
-    "Modo de teste",
-    ["Atual (completo)", "Baseline (só CLIP)"],
-    key="modo_teste",
-)
-modo = "baseline" if modo_teste.startswith("Baseline") else "completo"
-
 entrada_assinatura = (
     opcao_entrada,
     genero_selecionado,
@@ -1492,7 +1476,6 @@ entrada_assinatura = (
     getattr(locals().get("foto_camera"), "size", None),
     categoria_entrada,
     estilo_combinacao,
-    locals().get("modo", "completo"),
 )
 if st.session_state.get("entrada_assinatura") != entrada_assinatura:
     st.session_state["entrada_assinatura"] = entrada_assinatura
@@ -1643,7 +1626,6 @@ if deve_exibir_resultado:
                     cores_alvo,
                     estilo_combinacao,
                     cores_usadas,
-                    modo=modo,
                 )
                 melhor_item = top_items.iloc[0]
                 cores_usadas.add(normalizar_cor(melhor_item["color"]))
@@ -1752,7 +1734,6 @@ if deve_exibir_resultado:
                             tempo_fusao,
                             tempo_similaridade,
                             tempo_total,
-                            modo=modo,
                         )
                         st.session_state["avaliacao_enviada"] = True
                         st.rerun()
@@ -1793,17 +1774,6 @@ if st.session_state.get("admin_autenticado"):
         col_total.metric("Total de avaliações", len(avaliacoes))
         col_fonte.metric("Banco de dados", fonte_admin)
         st.dataframe(avaliacoes, use_container_width=True, hide_index=True)
-
-        # Comparação A/B por modo de teste (PoC)
-        if "modo" in avaliacoes.columns:
-            st.markdown("### Comparação por modo de teste")
-            resumo_modo = (
-                avaliacoes.assign(modo=avaliacoes["modo"].fillna("desconhecido"))
-                .groupby("modo")
-                .agg(media_nota=("nota", "mean"), total=("nota", "count"))
-                .round(2)
-            )
-            st.dataframe(resumo_modo, use_container_width=True)
 
         # Métricas de performance (última geração)
         st.markdown("### Performance da Última Geração")

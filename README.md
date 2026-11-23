@@ -104,6 +104,29 @@ A dificuldade em combinar roupas é um problema amplamente documentado:
 - **Personal Styling Market:** $5.0B em 2025 → $9.3B em 2033 (CAGR 8.85%) [Fonte](https://www.htfmarketintelligence.com/report/global-personal-styling-market)
 - **Online Personal Stylist:** $2.1B em 2025 → $5.4B em 2032 (CAGR 14.2%) [Fonte](https://www.worldwidemarketreports.com/market-insights/online-personal-stylist-market-939716)
 
+## Resultados do Teste A/B (PoC)
+
+Para validar se as regras de moda agregam valor, foi implementado um teste A/B temporário:
+
+- **Modo Completo:** scoring atual (60% visual + 25% cor + 15% estilo, menos 12% diversidade)
+- **Modo Baseline:** apenas similaridade visual CLIP
+
+**Resultados com 205 avaliações:**
+
+| Modo | Média Geral | Segura | Ousada |
+|---|---|---|---|
+| Baseline | 4.48 | 4.59 | 4.34 |
+| Completo | 4.51 | **4.80** | **4.22** |
+
+**Conclusões:**
+- Regras de moda ajudam em "Combinação Segura" (4.80 vs 4.59)
+- Regras prejudicam "Combinação Ousada" (4.22 vs 4.34)
+- Ajustes pós-teste: limpeza de 50 produtos com imagens duplicadas, remoção de penalidade de cor em "Ousada"
+
+## Relatório Completo do Projeto
+
+O relatório detalhado do PoC está disponível em [`RELATORIO_PROJETO.md`](RELATORIO_PROJETO.md) e [`RELATORIO_PROJETO.pdf`](RELATORIO_PROJETO.pdf).
+
 ## Limitações e Considerações
 
 ### Limitações do Sistema

@@ -75,21 +75,21 @@ def fundir_embeddings(vetor_img, vetor_txt, peso_img=0.75):
 # com prompts textuais de "roupa" vs. outras categorias (animais, pessoas, objetos).
 PROMPTS_VALIDACAO = {
     "roupa": [
-        "a photo of a piece of clothing",
-        "a photo of a garment",
-        "a flat lay photo of clothes",
-        "a photo of a shirt, pants, dress or shoes",
+        "a product photo of a shirt or blouse",
+        "a product photo of pants, shorts or a skirt",
+        "a product photo of a jacket or coat",
+        "a product photo of shoes or sneakers",
+        "a person wearing a fashionable outfit",
     ],
     "outro": [
-        "a photo of an animal",
-        "a photo of a monkey",
-        "a photo of a person",
-        "a photo of an object",
-        "a photo of food",
-        "a photo of a room interior",
-        "a photo of a landscape",
+        "a photo of an animal, such as a monkey or a cat",
+        "a photo of a landscape or scenery",
+        "a photo of food or a drink",
+        "a photo of an everyday object that is not clothing",
     ],
 }
+SIMILARIDADE_MINIMA_ROUPA = 0.15
+MARGEM_MINIMA_ROUPA = 0.01
 
 _prompts_emb = None
 
@@ -110,20 +110,25 @@ def _embeddings_prompts_validacao():
     if _prompts_emb is None:
         _prompts_emb = {}
         for rotulo, prompts in PROMPTS_VALIDACAO.items():
-            vetores = np.stack([_embedding_texto_sem_cache(p) for p in prompts])
-            media = np.mean(vetores, axis=0)
-            _prompts_emb[rotulo] = media / np.linalg.norm(media)
+            _prompts_emb[rotulo] = np.stack(
+                [_embedding_texto_sem_cache(p) for p in prompts]
+            )
     return _prompts_emb
 
 
 def classificar_imagem_geral(vetor_img):
     """
     Classifica o embedding de imagem como 'roupa' ou 'outro' via similaridade
-    com prompts textuais. Retorna (rotulo, margem) onde margem > 0 favorece 'roupa'.
+    com prompts textuais. Retorna (rotulo, margem): compara a similaridade média
+    com prompts de roupa vs. prompts de outras categorias, exigindo margem mínima
+    e similaridade absoluta mínima com "roupa".
     """
     prompts_emb = _embeddings_prompts_validacao()
-    sim_roupa = float(np.dot(vetor_img, prompts_emb["roupa"]))
-    sim_outro = float(np.dot(vetor_img, prompts_emb["outro"]))
+    sim_roupa = float(np.mean(prompts_emb["roupa"] @ vetor_img))
+    sim_outro = float(np.mean(prompts_emb["outro"] @ vetor_img))
     margem = sim_roupa - sim_outro
-    # Pequena margem positiva evita falsos positivos em imagens ambíguas (ex.: fundo liso)
-    return ("roupa" if margem > 0.01 else "outro"), margem
+    eh_roupa = (
+        sim_roupa >= SIMILARIDADE_MINIMA_ROUPA
+        and margem >= MARGEM_MINIMA_ROUPA
+    )
+    return ("roupa" if eh_roupa else "outro"), margem

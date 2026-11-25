@@ -10,12 +10,21 @@ Aplicação de recomendação de looks baseada em embeddings visuais do modelo C
 - `src/02_vetorizar_catalogo.py`: gera os embeddings das imagens.
 - `src/03_mecanismo_recomendacao.py`: executa um teste de recomendação.
 - `src/auditar_catalogo.py`: auditoria automatizada de integridade do catálogo e embeddings.
-- `app.py`: interface Streamlit.
+- `app.py`: ponto de entrada do Streamlit.
+- `outfit_ia/ui.py`: fluxo e componentes da interface.
+- `outfit_ia/images.py`: carregamento, recorte e conversão de imagens.
+- `outfit_ia/catalog.py`: carregamento e validação do catálogo e dos embeddings.
+- `outfit_ia/clip.py`: carregamento do CLIP e geração de embeddings.
+- `outfit_ia/recommendations.py`: combinação de embeddings e seleção das recomendações.
+- `outfit_ia/feedback.py`: persistência e consulta de avaliações.
+- `outfit_ia/styles.py`: estilos CSS da interface.
 
 Na interface, a fonte `Adicionar foto` permite tirar uma foto em tela
 cheia pelo celular ou selecionar uma imagem existente.
 Após a captura, selecione a peça de foco; somente a metade correspondente será
 enviada ao CLIP. O mesmo fluxo de seleção está disponível para fotos enviadas.
+Antes de recomendar, o CLIP verifica se a imagem corresponde a vestuário; fotos
+de animais ou de outros assuntos não geram combinações.
 Também é possível escolher entre `Combinação Segura`, com cores neutras, e
 `Combinação Ousada`, com cores de maior contraste. A paleta é aplicada ao
 catálogo antes da escolha visual do CLIP.
@@ -35,6 +44,7 @@ No Streamlit Cloud, configure a mesma chave `ADMIN_PASSWORD` em
 `Settings > Secrets`; a senha nunca deve ser adicionada ao código.
 
 Para persistir avaliações no Supabase (tanto localmente quanto no Streamlit Cloud):
+
 1. Crie a tabela executando o script [`data/supabase_schema.sql`](data/supabase_schema.sql) no SQL Editor do seu projeto Supabase.
 2. Configure as chaves em `.streamlit/secrets.toml` (ou em `Settings > Secrets` no Streamlit Cloud):
 
@@ -90,13 +100,9 @@ A dificuldade em combinar roupas é um problema amplamente documentado:
 ### Evidências de Pesquisa
 
 - **suGATALOG (2013):** Em survey com 54 pessoas, 83% vestem as mesmas combinações frequentemente, 80% têm roupas nunca usadas, e 76% acham que suas roupas poderiam ser melhor coordenadas. [Fonte](https://doi.org/10.1007/978-3-642-39342-6_13)
-
 - **ASOS (2026):** Pesquisa com ~2.000 consumidores UK mostra que 68% dizem que saber o que comprar é mais fácil que saber como usar; 69% acham que comprar roupas é avassalador; 64% acreditam que a indústria oferece muitas opções e pouca orientação. [Fonte](https://www.asosplc.com/news-and-media/latest-news/fashion-has-never-been-easier-to-find-so-why-is-getting-dressed-still-so-hard/)
-
 - **StyleBuddy Survey:** 7 em cada 10 pessoas admitem ter dificuldades em decidir o que comprar. [Fonte](https://www.styleserum.fashion/post/stylebuddy-survey-shows-7-out-of-10-people-have-difficulties-in-deciding-what-clothes-to-buy)
-
 - **Wardrobe Panic:** Consumidores experimentam em média 36 vezes "pânico do guarda-roupa" por ano, quando lutam para combinar peças. [Fonte](http://yusanlin.com/files/papers/recsys21_tensornet.pdf)
-
 - **Tempo gasto:** Mulheres entre 18-60 anos gastam em média 17 minutos por dia decidindo o que vestir (equivalente a 6 meses da vida). [Fonte](https://www.dailysabah.com/fashion/2016/06/06/women-spend-6-months-on-deciding-what-to-wear)
 
 ### Mercado
@@ -113,12 +119,13 @@ Para validar se as regras de moda agregam valor, foi implementado um teste A/B t
 
 **Resultados com 205 avaliações:**
 
-| Modo | Média Geral | Segura | Ousada |
-|---|---|---|---|
-| Baseline | 4.48 | 4.59 | 4.34 |
-| Completo | 4.51 | **4.80** | **4.22** |
+| Modo     | Média Geral | Segura         | Ousada         |
+| -------- | ------------ | -------------- | -------------- |
+| Baseline | 4.48         | 4.59           | 4.34           |
+| Completo | 4.51         | **4.80** | **4.22** |
 
 **Conclusões:**
+
 - Regras de moda ajudam em "Combinação Segura" (4.80 vs 4.59)
 - Regras prejudicam "Combinação Ousada" (4.22 vs 4.34)
 - Ajustes pós-teste: limpeza de 50 produtos com imagens duplicadas, remoção de penalidade de cor em "Ousada"

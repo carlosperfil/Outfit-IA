@@ -150,6 +150,7 @@ O relatório detalhado do PoC está disponível em [`RELATORIO_PROJETO.md`](RELA
 
 - **Viés do modelo CLIP:** O modelo CLIP foi treinado em dados genéricos da internet, com tendência para estética europeia/americana. Pode não capturar bem estilos brasileiros ou regionais específicos.
 - **Catálogo limitado:** A PoC utiliza apenas o catálogo da Lojas Renner. Recomendações não consideram outras lojas ou marcas.
+- **Dados incompletos do catálogo:** ~18% dos produtos não possuem cor informada (tratados como tons neutros no scoring cromático) e ~21% não possuem preço (cards exibem "Preço não informado").
 - **Sem contexto de ocasião:** O sistema não considera ocasião (trabalho, casual, festa), clima/estação do ano ou tipo de corpo do usuário.
 - **Estilo pessoal:** Não aprende preferências individuais do usuário através de histórico de compras ou feedback detalhado.
 - **Texturas complexas:** Peças com padrões muito complexos, transparências ou texturas incomuns podem ter embeddings menos precisos.

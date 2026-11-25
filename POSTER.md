@@ -26,13 +26,14 @@ Aplicação web que recomenda looks completos a partir de uma foto de peça de r
 
 **Funcionalidades:**
 - Upload de foto ou seleção de exemplo do catálogo
+- Validação zero-shot CLIP (rejeita imagens que não são roupas)
 - Segmentação automática (rembg/U2-Net)
 - Recomendação de 3-4 peças complementares
-- Dois modos: Combinação Segura (neutros) e Ousada (contraste)
+- Dois modos: Combinação Segura (neutros) e Ousada (harmonia de matiz)
 - Avaliação de satisfação (1-5 estrelas)
 - Painel administrativo com métricas
 
-**Catálogo:** 1.309 produtos da Lojas Renner
+**Catálogo:** 1.307 produtos da Lojas Renner
 
 ---
 
@@ -53,13 +54,14 @@ Aplicação web que recomenda looks completos a partir de uma foto de peça de r
 
 **Pipeline:**
 ```
-Foto -> Segmentação -> CLIP Image Encoder -> Embedding (512D)
+Foto -> Validação CLIP zero-shot -> Segmentação -> CLIP Image Encoder -> Embedding (512D)
 Estilo -> CLIP Text Encoder -> Embedding (512D)
 Fusão Multimodal (75% img + 25% texto)
 v
 Catálogo -> CLIP -> Embeddings -> Similaridade Cosseno
 v
 Score = 0.60*Visual + 0.25*Cor + 0.15*Estilo - 12% Diversidade
+   (Ousada: harmonia de matiz complementar/triádico)
 v
 Ranking -> Top-5 por categoria
 ```
@@ -81,6 +83,7 @@ Ranking -> Top-5 por categoria
 - Regras de moda **ajudam** em Combinação Segura (+0.21)
 - Regras **prejudicam** em Combinação Ousada (-0.12)
 - Ajustes pós-teste: limpeza de catálogo, remoção de penalidade em Ousada
+- **Iteração v2:** paleta terrosa substituída por harmonia de cor por matiz (complementar + triádicos); avaliações versionadas via campo `metodo`
 
 ---
 

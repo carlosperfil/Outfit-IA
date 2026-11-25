@@ -9,3 +9,7 @@ bermuda-*.jpg
 # Arquivos locais do Streamlit
 .streamlit/secrets.toml
 data/feedback.db
+
+# Documentos e exports de trabalho (não fazem parte do projeto)
+/*.pdf
+*_export.csv

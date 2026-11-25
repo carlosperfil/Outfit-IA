@@ -27,9 +27,18 @@ df = pd.read_csv(PROCESSED_DIR / 'catalogo_renner_consolidado.csv')
 print(f"Catálogo carregado com {len(df)} produtos.")
 
 def descarregar_imagem(url):
-    """Transfere e valida uma imagem a partir do URL."""
+    """Transfere e valida uma imagem a partir do URL ou caminho local."""
     if not isinstance(url, str) or not url.strip():
         raise ValueError("URL da imagem ausente ou inválida")
+
+    if not url.startswith(('http://', 'https://')):
+        caminho_local = ROOT_DIR / url
+        if not caminho_local.exists():
+            raise ValueError(f"imagem local não encontrada: {url}")
+        try:
+            return Image.open(caminho_local).convert('RGB')
+        except (OSError, ValueError) as exc:
+            raise ValueError("conteúdo local não é uma imagem válida") from exc
 
     response = sessao.get(url, timeout=(10, 30))
     response.raise_for_status()

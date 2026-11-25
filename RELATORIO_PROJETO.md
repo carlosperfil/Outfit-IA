@@ -71,13 +71,15 @@ O sistema usa **Aprendizado Profundo (Deep Learning)** para:
 ### Arquitetura da IA
 
 ```
-Foto da peça -> Segmentação (rembg/U2-Net) -> Recorte -> CLIP Image Encoder -> Embedding (512D)
+Foto da peça -> Validação zero-shot CLIP (é roupa?) -> Segmentação (rembg/U2-Net) -> Recorte
+                                              -> CLIP Image Encoder -> Embedding (512D)
                                                                                   v
 Estilo textual -> CLIP Text Encoder -> Embedding (512D) -> Fusão Multimodal (75% img + 25% texto)
                                                                                   v
 Catálogo -> CLIP Image Encoder -> Embeddings (512D) -> Similaridade Cosseno -> Score Visual
                                                                                   v
 Regras de moda (cor + estilo) -> Score Final = 0.60*Visual + 0.25*Cor + 0.15*Estilo
+            (Ousada: harmonia de matiz complementar/triádico | Segura: paleta de neutros)
                                                                                   v
 Penalidade de diversidade (-12% se cor repetida) -> Ranking Final -> Top-5 por categoria
 ```
@@ -89,6 +91,7 @@ Penalidade de diversidade (-12% se cor repetida) -> Ranking Final -> Top-5 por c
 - **Backend:** Python, PyTorch, Transformers
 - **Frontend:** Streamlit
 - **Banco de dados:** Supabase (cloud) + SQLite (fallback local)
+- **Arquitetura modular:** `app.py` (UI) + `services/` (CLIP e feedback) + `recommendation/` (lógica de recomendação) + `utils/` (imagens) + `ui/` (estilos)
 
 ---
 
@@ -103,7 +106,8 @@ A aplicação está **funcional e demonstrável** em:
 ### Funcionalidades Implementadas
 
 1. **Upload de foto ou seleção de exemplo do catálogo**
-2. **Segmentação automática** do fundo e recorte da peça
+2. **Validação da imagem de entrada:** classificação zero-shot com o CLIP que rejeita fotos que não são peças de roupa (ex.: animais, objetos, pessoas), sem custo adicional de modelo
+3. **Segmentação automática** do fundo e recorte da peça
 3. **Geração de embeddings CLIP** em tempo real
 4. **Recomendação de 3-4 peças complementares** com fotos, preços e links
 5. **Alternativa de looks** (botão "Ver alternativa" para Top-5)
@@ -115,7 +119,7 @@ A aplicação está **funcional e demonstrável** em:
 ### Catálogo
 
 - **Fonte:** Lojas Renner (raspagem para PoC)
-- **Tamanho:** 1.309 produtos (após limpeza de duplicatas)
+- **Tamanho:** 1.307 produtos (após limpeza de duplicatas e correções manuais de imagem)
 - **Categorias:** Parte de Cima, Parte de Baixo, Casacos e Jaquetas, Calçados, Tênis
 - **Gêneros:** Masculino e Feminino
 
@@ -182,8 +186,20 @@ O modo completo tem mais notas extremas (3 notas 1 estrela), possivelmente ligad
 Com base nos resultados, foram implementadas correções:
 
 1. **Limpeza de catálogo:** Removidos 50 produtos com imagens duplicadas (incluindo 29 casacos femininos com foto errada)
-2. **Ajuste de `score_estilo`:** Para "Combinação Ousada", removida a penalidade de cores contrastantes (retorna 0.8 neutro)
-3. **Regeração de embeddings:** Catálogo e embeddings sincronizados (1309 produtos x 512 dimensões)
+2. **Ajuste de `score_estilo`:** Para "Combinação Ousada", removida a penalidade de cores contrastantes
+3. **Regeração de embeddings:** Catálogo e embeddings sincronizados
+4. **Correções manuais de imagem:** 4 produtos com foto errada substituídos por imagens locais (`data/imagens/`) e 2 produtos inadequados removidos do catálogo (tênis infantil e blusa com imagem incorreta); embeddings das peças afetadas foram recalculados
+
+### Segunda Iteração: Harmonia de Cor por Matiz (`harmonia_matiz_v2`)
+
+A observação de que o baseline parecia melhor em "Combinação Ousada" motivou a revisão da paleta fixa de tons terrosos, que não representava cores de alto contraste. Na nova versão:
+
+- **Mapeamento nome→matiz:** cada cor do catálogo é associada a um matiz aproximado (0-360°)
+- **Score de harmonia:** distância circular do matiz do produto aos matizes harmônicos da referência (complementar a 180° + triádicos a ±120°), com decaimento linear a 90°
+- **Neutros e terrosos:** neutros recebem nota de suporte (0.6); terrosos intermediária (0.7); cromáticas plena (1.0)
+- **Rastreabilidade:** cada avaliação grava o campo `metodo` (`harmonia_matiz_v2`), permitindo comparar objetivamente com as 205 avaliações da versão anterior
+
+A coleta de avaliações da nova versão está em andamento para uma segunda rodada de conclusões.
 
 ### Feedback Qualitativo dos Usuários
 
@@ -282,8 +298,10 @@ O Outfit IA demonstra que **aprendizado profundo pode gerar recomendações de m
 
 - **Arquitetura híbrida:** CLIP (visão) + regras de moda (lógica) + diversidade
 - **Fusão multimodal:** combinação de imagem + texto no espaço latente do CLIP
+- **Validação de entrada zero-shot:** rejeição de imagens que não são peças de roupa sem modelo adicional
 - **Avaliação empírica:** teste A/B identificou que regras de moda ajudam em "Segura" mas prejudicam "Ousada"
-- **Correções baseadas em dados:** limpeza de catálogo e ajuste de scoring pós-teste
+- **Iteração baseada em dados:** harmonia de cor por matiz substituindo paleta fixa, com versionamento de avaliações
+- **Engenharia modular:** código separado em serviços, recomendação, utilitários e interface
 
 ### Trabalhos Futuros
 

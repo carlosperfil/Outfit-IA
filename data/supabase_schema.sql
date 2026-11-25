@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS public.avaliacoes (
     tempo_texto REAL,
     tempo_fusao REAL,
     tempo_similaridade REAL,
-    tempo_total REAL
+    tempo_total REAL,
+    metodo TEXT
 );
 
 -- 2. Habilitação do Row Level Security (RLS)
@@ -37,6 +38,9 @@ ON public.avaliacoes
 FOR SELECT
 TO anon, authenticated
 USING (true);
+
+-- Para adicionar a coluna metodo em tabelas já existentes, execute:
+-- ALTER TABLE public.avaliacoes ADD COLUMN IF NOT EXISTS metodo TEXT;
 
 -- Índices opcionais para acelerar ordenação e cálculos de média
 CREATE INDEX IF NOT EXISTS idx_avaliacoes_criado_em ON public.avaliacoes (criado_em DESC);

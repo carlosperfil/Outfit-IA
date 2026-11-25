@@ -6,23 +6,36 @@ Aplicação de recomendação de looks baseada em embeddings visuais do modelo C
 
 - `data/raw/`: CSVs brutos do catálogo.
 - `data/processed/`: catálogo consolidado e embeddings.
+- `data/imagens/`: imagens locais que substituem URLs quebradas do catálogo.
+- `config.py`: caminhos centrais do projeto.
+- `utils/image_utils.py`: helpers de imagem (base64, recorte, rembg, download).
+- `services/clip_service.py`: modelo CLIP, embeddings, fusão multimodal e validação zero-shot.
+- `services/feedback_service.py`: persistência de avaliações (Supabase + SQLite) e autenticação admin.
+- `recommendation/service.py`: paletas, harmonia de cor por matiz, scores e seleção diversa.
+- `ui/styles.py`: CSS e seções visuais da interface.
 - `src/01_consolidar_dados.py`: consolida os CSVs brutos.
 - `src/02_vetorizar_catalogo.py`: gera os embeddings das imagens.
 - `src/03_mecanismo_recomendacao.py`: executa um teste de recomendação.
 - `src/auditar_catalogo.py`: auditoria automatizada de integridade do catálogo e embeddings.
-- `app.py`: interface Streamlit.
+- `app.py`: interface Streamlit (apenas orquestração da UI).
 
 Na interface, a fonte `Adicionar foto` permite tirar uma foto em tela
 cheia pelo celular ou selecionar uma imagem existente.
 Após a captura, selecione a peça de foco; somente a metade correspondente será
 enviada ao CLIP. O mesmo fluxo de seleção está disponível para fotos enviadas.
 Também é possível escolher entre `Combinação Segura`, com cores neutras, e
-`Combinação Ousada`, com cores de maior contraste. A paleta é aplicada ao
-catálogo antes da escolha visual do CLIP.
+`Combinação Ousada`, com cores de maior contraste.
+
+Antes de gerar recomendações, o sistema valida se a imagem enviada parece ser
+uma peça de roupa usando classificação zero-shot do próprio CLIP (comparação
+com prompts textuais de "roupa" vs. "animal/pessoa/objeto"). Fotos que não
+correspondem a peças de vestuário são rejeitadas com um aviso, sem gerar looks.
 
 Para aprimorar as recomendações, a aplicação remove o fundo da foto (rembg / U2-Net) e recorta a peça antes da análise. Em seguida, aplica **Fusão Multimodal (Composed Image Retrieval)** combinando o embedding da imagem (75%) com o embedding textual da intenção de estilo selecionada (25%) no espaço latente de 512D do CLIP.
 
 A seleção final combina 60% de similaridade multimodal do CLIP, 25% de compatibilidade de cor e 15% de compatibilidade de estilo, com penalização (-12%) para evitar repetição cromática entre as peças sugeridas. Além disso, cada card de categoria disponibiliza um botão `Ver alternativa` que permite navegar ciclicamente pelo Top-5 de melhores peças ranqueadas pela IA.
+
+**Harmonia de cor por matiz (Combinação Ousada):** em vez de uma paleta fixa de tons terrosos, o sistema mapeia o nome da cor de cada produto do catálogo para um matiz aproximado (0-360°) e pontua os candidatos pela distância circular aos matizes harmônicos da peça de referência (complementar + dois triádicos). Tons neutros recebem nota de suporte e cores terrosas/acinzentadas pontuam menos que cores cromáticas. O método é registrado como `harmonia_matiz_v2` na coluna `metodo` das avaliações, permitindo comparar experimentos.
 
 Após visualizar o resultado, o usuário pode dar uma nota de 1 a 5 estrelas e
 deixar um comentário opcional. As avaliações são armazenadas localmente em
@@ -122,6 +135,10 @@ Para validar se as regras de moda agregam valor, foi implementado um teste A/B t
 - Regras de moda ajudam em "Combinação Segura" (4.80 vs 4.59)
 - Regras prejudicam "Combinação Ousada" (4.22 vs 4.34)
 - Ajustes pós-teste: limpeza de 50 produtos com imagens duplicadas, remoção de penalidade de cor em "Ousada"
+
+## Segunda Iteração: Harmonia de Cor por Matiz
+
+Após o teste A/B, a paleta fixa de "Combinação Ousada" (tons terrosos) foi substituída por **harmonia de cor computacional**: o matiz de cada cor do catálogo é comparado aos matizes harmônicos (complementar e triádicos) da peça de referência. O método é versionado como `harmonia_matiz_v2` na coluna `metodo` das avaliações, permitindo comparar as novas notas com as 205 avaliações anteriores.
 
 ## Relatório Completo do Projeto
 

@@ -237,7 +237,7 @@ if deve_exibir_resultado:
             tempo_total = time.perf_counter() - tempo_total_inicio
 
             # Libera memória de tensores temporários após o cálculo
-            del vetor_img, vetor_txt, vetor_query, scores
+            del vetor_img, vetor_txt, vetor_query
             gc.collect()
 
             # Salvar tempos no session state para uso no painel admin

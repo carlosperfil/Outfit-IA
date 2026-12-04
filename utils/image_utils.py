@@ -38,7 +38,8 @@ def recortar_peca(img, categoria=None):
 
 @st.cache_resource
 def carregar_segmentador():
-    return new_session("u2net")
+    # u2netp é a versão lite do U2-Net (~5MB vs ~170MB), suficiente para PoC
+    return new_session("u2netp")
 
 
 def recortar_peca_inteligente(img, categoria=None):

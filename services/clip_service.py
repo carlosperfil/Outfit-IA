@@ -1,3 +1,5 @@
+import gc
+
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -5,6 +7,9 @@ import torch
 from transformers import CLIPModel, CLIPProcessor
 
 from config import PROCESSED_DIR
+
+# Limita threads do torch para reduzir pico de memória no CPU
+torch.set_num_threads(2)
 
 
 # ── Modelo CLIP ─────────────────────────────────────────
@@ -23,7 +28,10 @@ def configurar_clip(model, processor, device):
 def carregar_modelo():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model_id = "openai/clip-vit-base-patch32"
-    model = CLIPModel.from_pretrained(model_id).to(device)
+    dtype = torch.float16 if device == "cuda" else torch.float32
+    model = CLIPModel.from_pretrained(
+        model_id, torch_dtype=dtype
+    ).to(device).eval()
     processor = CLIPProcessor.from_pretrained(model_id)
     return model, processor, device
 
@@ -38,7 +46,7 @@ def carregar_catalogo_e_embeddings(csv_mtime, npy_mtime):
 def extrair_embedding_imagem(imagem_pil):
     """Gera o embedding visual normalizado (L2) de uma imagem PIL."""
     inputs = _processor(images=imagem_pil, return_tensors="pt").to(_device)
-    with torch.no_grad():
+    with torch.inference_mode():
         features = _model.get_image_features(**inputs)
         if not isinstance(features, torch.Tensor):
             features = features.pooler_output
@@ -50,7 +58,7 @@ def extrair_embedding_imagem(imagem_pil):
 def extrair_embedding_texto(texto):
     """Gera o embedding textual normalizado (L2) usando o text encoder do CLIP."""
     inputs = _processor(text=[texto], return_tensors="pt", padding=True).to(_device)
-    with torch.no_grad():
+    with torch.inference_mode():
         features = _model.get_text_features(**inputs)
         if not isinstance(features, torch.Tensor):
             features = features.pooler_output
@@ -96,7 +104,7 @@ _prompts_emb = None
 
 def _embedding_texto_sem_cache(texto):
     inputs = _processor(text=[texto], return_tensors="pt", padding=True).to(_device)
-    with torch.no_grad():
+    with torch.inference_mode():
         features = _model.get_text_features(**inputs)
         if not isinstance(features, torch.Tensor):
             features = features.pooler_output

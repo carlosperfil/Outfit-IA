@@ -1,3 +1,4 @@
+import gc
 import time
 import textwrap
 from pathlib import Path
@@ -234,6 +235,10 @@ if deve_exibir_resultado:
             tempo_similaridade = time.perf_counter() - start_similaridade
 
             tempo_total = time.perf_counter() - tempo_total_inicio
+
+            # Libera memória de tensores temporários após o cálculo
+            del vetor_img, vetor_txt, vetor_query, scores
+            gc.collect()
 
             # Salvar tempos no session state para uso no painel admin
             st.session_state["ultimos_tempos"] = {

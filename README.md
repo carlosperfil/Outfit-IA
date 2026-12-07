@@ -9,7 +9,9 @@
 
 Decidir o que vestir é uma tarefa diária que consome tempo e gera repetição de combinações. O Outfit IA resolve isso sugerindo um look completo a partir de uma única foto de peça de roupa, combinando visão computacional, regras de moda e feedback de usuários.
 
-**Autores:** Pedro Victor Bastos · Carlos P. Souza · Profa. Dra. Larissa Ferreira Rodrigues Moreira
+**Autores:** Pedro Victor Bastos · Carlos P. Souza ·<br>
+Profa. Dra. Larissa Ferreira Rodrigues Moreira
+
 **Curso:** Sistemas de Informação — UFV — Campus Rio Paranaíba
 
 ## Funcionalidades
